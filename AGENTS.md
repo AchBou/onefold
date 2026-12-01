@@ -99,6 +99,7 @@ Do not commit real AWS credentials, local `.env` files, generated SAM build fold
 ## Implementation Guidance
 
 - Prefer existing SvelteKit and Svelte 5 patterns in each app. The desktop uploader uses Svelte runes such as `$state`.
+- Desktop layout: `routes/+page.svelte` chooses pairing or the uploader. `lib/components/UploaderApp.svelte` owns the uploader's state and work, in numbered sections; the screen pieces in `lib/components/uploader/` only display props and report clicks (a `FileRow` gets a `row` state object and an `actions` object). Pure helpers live in `lib/uploader/` (`fileInfo.js`, `workerPool.js`, tested in `tests/`), disk access in `folderReader.js`, shared buttons and badges in `lib/styles/controls.css`.
 - Keep frontend API response parsing compatible with both current object payloads and older string payloads where the code already does so.
 - The frontend browse page now uses `GET /api/browse/random` with cursor-based infinite scroll. Preserve the cursor contract when iterating on browse.
 - The website opens straight on Browse. Items open in `MediaViewer` over the grid through shallow routing (`pushState` to `/image/<id>`), so Back closes the viewer and the grid keeps its order and scroll; `/image/<id>` loaded directly shows the same viewer on its own. Random reads `GET /api/browse/random` without a cursor (a fresh shuffle) and follows the `?tags=`/`?untagged=` filter. Discreet mode (`src/lib/privacy.svelte.js`) swaps the tab title and icon; Hide (B key) blanks the page.
