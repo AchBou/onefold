@@ -13,6 +13,15 @@ export function buildApiUrl(path = '') {
 	return `${API_BASE_URL}${normalizedPath}`;
 }
 
+/**
+ * URL of a file under the media origin, from the path the API gave (e.g. "u/owner/files/<id>.jpg").
+ * @param {string} key
+ */
+export function buildMediaUrl(key) {
+	return `${CLOUDFRONT_BASE_URL}/${key}`;
+}
+
+/** Older layout without owner folders, for API answers that carry no file paths. */
 export function buildFileUrl(hash, ext) {
 	return `${CLOUDFRONT_BASE_URL}/files/${hash}.${ext}`;
 }

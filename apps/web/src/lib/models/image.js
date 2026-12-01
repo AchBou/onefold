@@ -7,6 +7,9 @@
  * @property {'image'|'video'} [kind] - Media kind inferred from extension.
  * @property {string|null} dateAdded - ISO timestamp string when the picture was added (or null if unknown).
  * @property {string[]} tags - Tags set from the desktop app (sorted, lowercase); empty when untagged.
+ * @property {string} [fileKey] - Path of the original under the media origin, from the API
+ *   (e.g. "u/owner/files/<id>.jpg"). Older API answers leave it out.
+ * @property {string} [thumbnailKey] - Path of the thumbnail under the media origin.
  */
 
 /**
@@ -37,6 +40,17 @@ function getExtFromStringValue(value) {
   return ext ? ext.toLowerCase() : null;
 }
 
+// File paths from the API look like "u/<owner>/files/<id>.jpg": no leading slash, no "..".
+const MEDIA_KEY_PATTERN = /^[a-z0-9][a-z0-9/._-]*$/;
+
+/**
+ * @param {any} value
+ * @returns {string | null} the value when it is a safe media path, otherwise null
+ */
+function normalizeMediaKey(value) {
+  return typeof value === 'string' && MEDIA_KEY_PATTERN.test(value) && !value.includes('..') ? value : null;
+}
+
 /**
  * Normalize an arbitrary API payload item to the ImageItem model.
  * Handles items coming from DynamoDB DocumentClient (plain JS objects)
@@ -64,12 +78,17 @@ export function normalizeImageItem(item) {
 
     if (!id) return null;
 
+    const fileKey = normalizeMediaKey(item.fileKey);
+    const thumbnailKey = normalizeMediaKey(item.thumbnailKey);
+
     return {
       id,
       ext,
       kind: getMediaKindFromExt(ext),
       dateAdded: typeof dateAdded === 'string' ? dateAdded : (dateAdded?.toString?.() ?? null),
-      tags: normalizeTags(item.tags)
+      tags: normalizeTags(item.tags),
+      ...(fileKey ? { fileKey } : {}),
+      ...(thumbnailKey ? { thumbnailKey } : {})
     };
   }
 

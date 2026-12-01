@@ -2,6 +2,7 @@ import {
 	USE_MOCK_GALLERY,
 	buildApiUrl,
 	buildFileUrl,
+	buildMediaUrl,
 	buildMockFileUrl,
 	buildMockThumbnailUrl,
 	buildThumbnailUrl
@@ -9,14 +10,20 @@ import {
 import { getMockBrowsePage } from '$lib/mocks/gallery.js';
 import { normalizeImages, writeTagFilter } from '$lib/models/image.js';
 
-/** @param {{ id: string, ext?: string | null }} item */
+// Where an item's files are. The API sends their paths (`fileKey`, `thumbnailKey`), because
+// files live in per-owner folders that only the server knows. Answers from older backends
+// have no paths, so those fall back to the old fixed layout.
+
+/** @param {{ id: string, ext?: string | null, fileKey?: string }} item */
 export function fileUrlFor(item) {
-	return USE_MOCK_GALLERY ? buildMockFileUrl(item.id) : buildFileUrl(item.id, item.ext || 'jpeg');
+	if (USE_MOCK_GALLERY) return buildMockFileUrl(item.id);
+	return item.fileKey ? buildMediaUrl(item.fileKey) : buildFileUrl(item.id, item.ext || 'jpeg');
 }
 
-/** @param {{ id: string }} item */
+/** @param {{ id: string, thumbnailKey?: string }} item */
 export function thumbnailUrlFor(item) {
-	return USE_MOCK_GALLERY ? buildMockThumbnailUrl(item.id) : buildThumbnailUrl(item.id);
+	if (USE_MOCK_GALLERY) return buildMockThumbnailUrl(item.id);
+	return item.thumbnailKey ? buildMediaUrl(item.thumbnailKey) : buildThumbnailUrl(item.id);
 }
 
 /** Human-readable message for a failed gallery request. */

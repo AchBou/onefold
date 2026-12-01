@@ -61,3 +61,19 @@ test('writes the tag filter into query parameters and clears it when empty', () 
 	writeTagFilter(params, { tags: [], untagged: false });
 	assert.equal(params.toString(), 'limit=24');
 });
+
+test('keeps the file paths the API sends, and drops unsafe ones', () => {
+	const id = 'a'.repeat(64);
+	const item = normalizeImageItem({
+		id,
+		ext: 'jpg',
+		fileKey: `u/owner/files/${id}.jpg`,
+		thumbnailKey: `u/owner/thumbnails/thumbnail-${id}.jpeg`
+	});
+	assert.equal(item.fileKey, `u/owner/files/${id}.jpg`);
+	assert.equal(item.thumbnailKey, `u/owner/thumbnails/thumbnail-${id}.jpeg`);
+
+	const unsafe = normalizeImageItem({ id, ext: 'jpg', fileKey: '../secret', thumbnailKey: '//evil.example/x' });
+	assert.equal('fileKey' in unsafe, false);
+	assert.equal('thumbnailKey' in unsafe, false);
+});
