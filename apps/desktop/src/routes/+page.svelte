@@ -1,5 +1,6 @@
 <script lang="ts">
   import "$lib/styles/theme.css";
+  import "$lib/styles/controls.css";
   import PairingView from "$lib/components/PairingView.svelte";
   import UploaderApp from "$lib/components/UploaderApp.svelte";
   import { deviceSession } from "$lib/vault/deviceSession.svelte.js";

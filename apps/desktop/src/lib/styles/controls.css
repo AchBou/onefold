@@ -1,0 +1,115 @@
+/* Buttons and badges used across the uploader's components.
+ *
+ *   .primary-button    the main action (Upload, Repair)
+ *   .secondary-button  everything else
+ *   .icon-button       a square button holding one symbol (↻)
+ *   .danger-link       a quiet red link-style button, only for deleting from the vault
+ *   .small             a smaller size for buttons inside list rows
+ *   .badge             a status pill: .success, .warning, .danger, .info
+ */
+
+.primary-button,
+.secondary-button,
+.icon-button,
+.danger-link {
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primary-button {
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: white;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.primary-button.failed {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.secondary-button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.secondary-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--text-muted);
+}
+
+.primary-button.small,
+.secondary-button.small {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.icon-button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.danger-link {
+  padding: 0.25rem 0.4rem;
+  margin-left: 0.6rem;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.danger-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled,
+.icon-button:disabled,
+.danger-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge.success {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.badge.warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.badge.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge.info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
