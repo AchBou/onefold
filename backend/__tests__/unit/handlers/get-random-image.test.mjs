@@ -1,7 +1,7 @@
 import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { getRandomImageHandler } from '../../../src/handlers/images/get-random-image.mjs';
-import { resetActiveItemsCache } from '../../../src/lib/random-browse.mjs';
+import { resetActiveItemsCache } from '../../../src/items/random-browse.mjs';
 
 function getRandom() {
   return getRandomImageHandler({

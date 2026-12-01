@@ -1,15 +1,16 @@
+import { allowPairedDevice, DEVICE_AUTHORIZATION, ITEMS_TABLE } from '../../../test-support/paired-device.mjs';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { getDesktopRandomBrowseHandler, getRandomBrowseHandler } from '../../../src/handlers/browse/get-random-browse.mjs';
 import { listDesktopTagsHandler, listMobileTagsHandler, listWebTagsHandler } from '../../../src/handlers/tags/list-tags.mjs';
 import { updateTagsHandler } from '../../../src/handlers/tags/update-tags.mjs';
-import { issueMobileReadToken } from '../../../src/lib/auth.mjs';
-import { resetActiveItemsCache } from '../../../src/lib/random-browse.mjs';
+import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
+import { resetActiveItemsCache } from '../../../src/items/random-browse.mjs';
 
 const id = 'c'.repeat(64);
-const writeKey = { 'x-api-key': 'test-write-api-key' };
+const fromDevice = { authorization: DEVICE_AUTHORIZATION };
 
-function patchTags(body, headers = writeKey, itemId = id) {
+function patchTags(body, headers = fromDevice, itemId = id) {
   return updateTagsHandler({
     httpMethod: 'PATCH',
     headers,
@@ -23,12 +24,13 @@ describe('tag routes', () => {
 
   beforeEach(() => {
     ddbMock.reset();
+    allowPairedDevice(ddbMock);
     resetActiveItemsCache();
   });
 
   describe('PATCH /api/assets/{id}/tags', () => {
     it('adds and removes tags and returns the result', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', tags: ['beach', 'old'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach', 'old'] } });
       ddbMock.on(UpdateCommand).resolves({});
 
       const result = await patchTags({ add: ['Sun'], remove: ['old'] });
@@ -42,7 +44,7 @@ describe('tag routes', () => {
     });
 
     it('removes the attribute when the last tag goes', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
       ddbMock.on(UpdateCommand).resolves({});
 
       const result = await patchTags({ remove: ['beach'] });
@@ -52,7 +54,7 @@ describe('tag routes', () => {
     });
 
     it('writes nothing when the tags do not change', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
 
       const result = await patchTags({ add: ['beach'] });
 
@@ -60,7 +62,7 @@ describe('tag routes', () => {
       expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(0);
     });
 
-    it('only accepts the desktop write key, not a phone session', async () => {
+    it('only accepts a paired device, not a phone session', async () => {
       const { token } = await issueMobileReadToken();
 
       const result = await patchTags({ add: ['x'] }, { authorization: `Bearer ${token}` });
@@ -70,17 +72,17 @@ describe('tag routes', () => {
     });
 
     it('rejects bad tags, bad ids and unknown items', async () => {
-      ddbMock.on(GetCommand).resolves({});
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({});
 
       expect((await patchTags({ add: ['no,commas'] })).statusCode).toBe(400);
       expect((await patchTags({ add: 'beach' })).statusCode).toBe(400);
-      expect((await patchTags({ add: ['x'] }, writeKey, 'nope')).statusCode).toBe(400);
+      expect((await patchTags({ add: ['x'] }, fromDevice, 'nope')).statusCode).toBe(400);
       expect((await patchTags({ add: ['x'] })).statusCode).toBe(404);
     });
 
     it('caps the number of tags on one item', async () => {
       const many = Array.from({ length: 30 }, (_, index) => `tag${index}`);
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', tags: many } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: many } });
 
       expect((await patchTags({ add: ['one more'] })).statusCode).toBe(400);
     });
@@ -101,7 +103,7 @@ describe('tag routes', () => {
     it('lists tags with counts for the phone and the desktop', async () => {
       const { token } = await issueMobileReadToken();
       const mobile = await listMobileTagsHandler({ httpMethod: 'GET', headers: { authorization: `Bearer ${token}` } });
-      const desktop = await listDesktopTagsHandler({ httpMethod: 'GET', headers: writeKey });
+      const desktop = await listDesktopTagsHandler({ httpMethod: 'GET', headers: fromDevice });
 
       const expected = {
         tags: [{ tag: 'beach', count: 2 }, { tag: 'sun', count: 1 }],
@@ -125,7 +127,7 @@ describe('tag routes', () => {
 
     it('does not list tags without credentials', async () => {
       expect((await listDesktopTagsHandler({ httpMethod: 'GET', headers: {} })).statusCode).toBe(401);
-      expect((await listMobileTagsHandler({ httpMethod: 'GET', headers: writeKey })).statusCode).toBe(401);
+      expect((await listMobileTagsHandler({ httpMethod: 'GET', headers: fromDevice })).statusCode).toBe(401);
     });
 
     async function browseIds(queryStringParameters) {
@@ -154,8 +156,8 @@ describe('tag routes', () => {
       expect(result.statusCode).toBe(400);
     });
 
-    it('serves the desktop feed with signed URLs and tags, for the write key only', async () => {
-      const result = await getDesktopRandomBrowseHandler({ httpMethod: 'GET', headers: writeKey, queryStringParameters: { tags: 'sun' } });
+    it('serves the desktop feed with signed URLs and tags, for paired devices only', async () => {
+      const result = await getDesktopRandomBrowseHandler({ httpMethod: 'GET', headers: fromDevice, queryStringParameters: { tags: 'sun' } });
       const [item] = JSON.parse(result.body).items;
 
       expect(item).toEqual(expect.objectContaining({ id: hex(1), tags: ['beach', 'sun'] }));

@@ -1,4 +1,9 @@
+import { allowPairedDevice, DEVICE_AUTHORIZATION } from '../../../test-support/paired-device.mjs';
 import { jest } from '@jest/globals';
+import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { mockClient } from 'aws-sdk-client-mock';
+
+const ddbMock = mockClient(DynamoDBDocumentClient);
 
 const mockedGetSignedUrl = jest.fn();
 
@@ -7,10 +12,12 @@ jest.unstable_mockModule('@aws-sdk/s3-request-presigner', () => ({
 }));
 
 const { signUploadHandler } = await import('../../../src/handlers/uploads/sign-upload.mjs');
-const { issueMobileReadToken } = await import('../../../src/lib/auth.mjs');
+const { issueMobileReadToken } = await import('../../../src/auth/mobile-session-tokens.mjs');
 
 describe('Test signUploadHandler', () => {
   beforeEach(() => {
+    ddbMock.reset();
+    allowPairedDevice(ddbMock);
     mockedGetSignedUrl.mockReset();
     mockedGetSignedUrl.mockResolvedValue('https://example.com/upload');
   });
@@ -20,7 +27,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'files',
@@ -46,7 +53,7 @@ describe('Test signUploadHandler', () => {
     expect(options.unhoistableHeaders.has('x-amz-checksum-sha256')).toBe(true);
   });
 
-  it('should accept a mobile session token instead of the write key', async () => {
+  it('should accept a mobile session token instead of a device token', async () => {
     const id = 'c'.repeat(64);
     const result = await signUploadHandler({
       httpMethod: 'POST',
@@ -88,7 +95,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'files',
@@ -109,7 +116,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'files',
@@ -130,7 +137,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'thumbnails',
@@ -173,7 +180,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'elsewhere',
@@ -193,7 +200,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'files',
@@ -215,7 +222,7 @@ describe('Test signUploadHandler', () => {
     const result = await signUploadHandler({
       httpMethod: 'POST',
       headers: {
-        'x-api-key': 'test-write-api-key'
+        authorization: DEVICE_AUTHORIZATION
       },
       body: JSON.stringify({
         path: 'files',

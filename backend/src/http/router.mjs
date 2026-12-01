@@ -1,4 +1,4 @@
-import { notFound } from './http.mjs';
+import { notFound } from './responses.mjs';
 
 /**
  * Builds one Lambda handler that dispatches HTTP API (payload v2) events by route key,

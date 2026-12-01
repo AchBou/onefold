@@ -1,9 +1,10 @@
+import { allowPairedDevice, DEVICE_AUTHORIZATION, ITEMS_TABLE } from '../../../test-support/paired-device.mjs';
 import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { getAssetIntegrityHandler } from '../../../src/handlers/assets/get-asset-integrity.mjs';
 import { getByIdHandler, getMobileByIdHandler } from '../../../src/handlers/get-by-id.mjs';
-import { issueMobileReadToken } from '../../../src/lib/auth.mjs';
+import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
 
 const id = 'f'.repeat(64);
 const deleted = { id, ext: 'jpg', status: 'deleted', deletedAt: '2026-11-20T00:00:00Z', expiresAt: 2000000000 };
@@ -14,8 +15,9 @@ describe('items deleted from the vault are gone for every app', () => {
 
   beforeEach(() => {
     ddbMock.reset();
+    allowPairedDevice(ddbMock);
     s3Mock.reset();
-    ddbMock.on(GetCommand).resolves({ Item: deleted });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: deleted });
     s3Mock.on(HeadObjectCommand).resolves({});
   });
 
@@ -42,7 +44,7 @@ describe('items deleted from the vault are gone for every app', () => {
   it('upload clients see it as absent, so uploading it again brings it back', async () => {
     const result = await getAssetIntegrityHandler({
       httpMethod: 'GET',
-      headers: { 'x-api-key': process.env.WRITE_API_KEY },
+      headers: { authorization: DEVICE_AUTHORIZATION },
       pathParameters: { id }
     });
     expect(JSON.parse(result.body)).toEqual(expect.objectContaining({ metadataExists: false, repairRequired: false }));

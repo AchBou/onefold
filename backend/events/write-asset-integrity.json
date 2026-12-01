@@ -3,7 +3,7 @@
   "routeKey": "GET /api/assets/{id}/integrity",
   "rawPath": "/api/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/integrity",
   "headers": {
-    "x-api-key": "replace-with-a-long-random-secret"
+    "authorization": "Bearer ofd_<device-id>.<secret from POST /auth/devices>"
   },
   "pathParameters": {
     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

@@ -1,30 +1,97 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
-import { getLookupTableName } from '../config/env.mjs';
-import { hasWriteApiKey, requireWriteAccess } from '../lib/auth.mjs';
-import { isDeleted, reactivateItem } from '../lib/deletion.mjs';
-import { setItemTags } from '../lib/items-repository.mjs';
-import { applyTagChange, itemTags, MAX_TAGS_PER_ITEM, parseTagList } from '../lib/tags.mjs';
-import { badRequest, conflict, jsonResponse, serverError } from '../lib/http.mjs';
-import { guardRequest } from '../lib/request-guards.mjs';
-import { findMissingAssets } from '../lib/s3-objects.mjs';
-import { isValidImageExt, isValidImageId, parseJsonBody } from '../lib/validation.mjs';
+import { Access } from '../auth/access.mjs';
+import { defineRoute } from '../http/define-route.mjs';
+import { getRequestPath, parseJsonBody } from '../http/request.mjs';
+import { badRequest, conflict, jsonResponse, serverError } from '../http/responses.mjs';
+import { isDeleted, reactivateItem } from '../items/deletion.mjs';
+import { createItem, getItemById, setItemTags } from '../items/items-repository.mjs';
+import { isValidImageExt, isValidImageId } from '../items/media-rules.mjs';
+import { findMissingAssets } from '../items/storage.mjs';
+import { applyTagChange, itemTags, MAX_TAGS_PER_ITEM, parseTagList } from '../items/tags.mjs';
 
-const ddbDocClient = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const INVALID_TAGS_MESSAGE = 'Invalid tags: use letters, digits, spaces, "-" or "_", up to 32 characters each';
+const DIFFERENT_EXT_MESSAGE = 'Image id is already registered with a different extension';
 
-async function getExistingItem(id) {
-  const existing = await ddbDocClient.send(new GetCommand({
-    TableName: getLookupTableName(),
-    Key: { id }
-  }));
-  return existing.Item || null;
-}
+/**
+ * POST /api with { id, ext, date?, tags? }
+ *
+ * Registers an uploaded file in the vault. This is the last step of an upload:
+ *
+ *   1. the app asks for signed upload URLs   (POST /api/uploads/sign)
+ *   2. the app uploads the original and the thumbnail straight to S3
+ *   3. the app registers the item here
+ *
+ * What happens depends on what the vault already has:
+ *
+ * | The vault has…              | Result                                               |
+ * |-----------------------------|------------------------------------------------------|
+ * | nothing                     | a new item, but only if both files are in S3 (409)   |
+ * | the item                    | the item unchanged, plus any new tags (safe retries) |
+ * | the item, deleted           | the item comes back, keeping its old tags            |
+ */
+export const putItemHandler = defineRoute({
+  name: 'putItem',
+  method: 'POST',
+  access: Access.UPLOADER,
+  failureMessage: 'Failed to write item',
+  async handle({ event, caller }) {
+    const path = getRequestPath(event) || '/api/';
 
-/** Returns an existing item, first adding any requested tags it does not have yet. */
+    // --- Read and check the request ---------------------------------------------------
+    const body = parseJsonBody(event);
+    if (!body) {
+      return badRequest('Invalid JSON body', event);
+    }
+
+    const { id, ext } = body;
+    if (!isValidImageId(id)) {
+      return badRequest('Invalid image id', event);
+    }
+    if (!isValidImageExt(ext)) {
+      return badRequest('Invalid image extension', event);
+    }
+
+    const tags = parseTagList(body.tags, MAX_TAGS_PER_ITEM);
+    if (!tags) {
+      return badRequest(INVALID_TAGS_MESSAGE, event);
+    }
+    // Tagging is a desktop feature; the phone only shows tags.
+    if (tags.length > 0 && caller.kind !== 'device') {
+      return badRequest('Tags can only be set from the desktop app', event);
+    }
+
+    // --- The item already exists ------------------------------------------------------
+    const existing = await getItemById(id);
+    if (existing && !isDeleted(existing)) {
+      return respondWithExisting(existing, ext, tags, event);
+    }
+
+    // --- Both files must be in S3 before anything is written ---------------------------
+    // Otherwise browse could list an item whose files are missing.
+    const missing = await findMissingAssets(id, ext);
+    if (missing.length > 0) {
+      console.warn('putItem refused: uploads missing', { path, id, ext, missing });
+      return conflict('Upload the original and thumbnail before registering the item', event, { missing });
+    }
+
+    // --- The item was deleted: uploading it again brings it back -----------------------
+    if (existing) {
+      return restoreDeletedItem(existing, ext, tags, event, path);
+    }
+
+    // --- A brand-new item ----------------------------------------------------------------
+    return createNewItem({ id, ext, date: body.date, tags }, event, path);
+  }
+});
+
+/**
+ * Answers with an item that is already in the vault, first adding any requested tags it
+ * does not have yet. Metadata never changes after creation, so retries are harmless.
+ */
 async function respondWithExisting(existing, ext, tags, event) {
   if (existing.ext !== ext) {
-    return badRequest('Image id is already registered with a different extension', event);
+    return badRequest(DIFFERENT_EXT_MESSAGE, event);
   }
+
   const current = itemTags(existing);
   const merged = applyTagChange(current, { add: tags });
   if (merged.length === current.length) {
@@ -33,115 +100,51 @@ async function respondWithExisting(existing, ext, tags, event) {
   if (merged.length > MAX_TAGS_PER_ITEM) {
     return badRequest(`An item can have at most ${MAX_TAGS_PER_ITEM} tags`, event);
   }
+
   await setItemTags(existing.id, merged);
   return jsonResponse(200, { ...existing, tags: merged }, event);
 }
 
-/**
- * Registers metadata for an uploaded file. New items are only written once both the
- * original and the thumbnail are in S3, so browse never lists an item with missing files.
- * Re-registering an existing item returns it unchanged (clients retry and repair this way).
- */
-export const putItemHandler = async (event) => {
-  const requestPath = event?.requestContext?.http?.path || event?.path || '/api/';
-  const guardError = await guardRequest(event, {
-    handlerName: 'putItem',
-    method: 'POST',
-    allowOptions: true,
-    authorize: requireWriteAccess
-  });
-  if (guardError) {
-    return guardError;
+/** Brings a deleted item back, keeping its old tags plus any new ones. */
+async function restoreDeletedItem(existing, ext, tags, event, path) {
+  if (existing.ext !== ext) {
+    return badRequest(DIFFERENT_EXT_MESSAGE, event);
   }
 
-  const body = parseJsonBody(event);
-  if (!body) {
-    return badRequest('Invalid JSON body', event);
-  }
+  const merged = applyTagChange(itemTags(existing), { add: tags });
+  await reactivateItem(existing.id, merged.length > 0 ? merged : null);
+  console.info('putItem restored a deleted item', { path, id: existing.id });
 
-  const { id, ext } = body;
+  // The answer shows the item as it is now: active, without the deletion fields.
+  const { deletedAt, expiresAt, ...rest } = existing;
+  return jsonResponse(200, {
+    ...rest,
+    status: 'active',
+    ...(merged.length > 0 ? { tags: merged } : {})
+  }, event);
+}
 
-  if (!isValidImageId(id)) {
-    return badRequest('Invalid image id', event);
-  }
-
-  if (!isValidImageExt(ext)) {
-    return badRequest('Invalid image extension', event);
-  }
-
-  // Tags come from the desktop uploader only; the phone does not tag.
-  const tags = parseTagList(body.tags, MAX_TAGS_PER_ITEM);
-  if (!tags) {
-    return badRequest('Invalid tags: use letters, digits, spaces, "-" or "_", up to 32 characters each', event);
-  }
-  if (tags.length > 0 && !(await hasWriteApiKey(event))) {
-    return badRequest('Tags can only be set from the desktop app', event);
-  }
-
-  try {
-    const existing = await getExistingItem(id);
-    if (existing && !isDeleted(existing)) {
-      return await respondWithExisting(existing, ext, tags, event);
-    }
-
-    const missing = await findMissingAssets(id, ext);
-    if (missing.length > 0) {
-      console.warn('putItem refused: uploads missing', { path: requestPath, id, ext, missing });
-      return conflict('Upload the original and thumbnail before registering the item', event, { missing });
-    }
-
-    // Uploading a deleted file again brings it back, keeping its old tags plus any new ones.
-    if (existing) {
-      if (existing.ext !== ext) {
-        return badRequest('Image id is already registered with a different extension', event);
-      }
-      const merged = applyTagChange(itemTags(existing), { add: tags });
-      await reactivateItem(id, merged.length > 0 ? merged : null);
-      console.info('putItem restored a deleted item', { path: requestPath, id });
-      const { deletedAt, expiresAt, ...rest } = existing;
-      return jsonResponse(200, { ...rest, status: 'active', ...(merged.length > 0 ? { tags: merged } : {}) }, event);
-    }
-  } catch (error) {
-    console.error('putItem pre-checks failed', { path: requestPath, id, error });
-    return serverError('Failed to write item', event);
-  }
-
-  // Metadata is immutable after creation so retries cannot change browse order or extension.
-  // Tags are the exception: they only grow here and change through the tags route.
+/** Writes a new item. If another upload of the same file got there first, answers with that. */
+async function createNewItem({ id, ext, date, tags }, event, path) {
   const item = {
     id,
     ext,
-    date: body.date || new Date().toISOString(),
-    status: 'active',
-    randomKey: Math.random(),
+    date: date || new Date().toISOString(),
+    status: 'active',          // browse only lists active items
+    randomKey: Math.random(),  // its place in the shuffled feed
     ...(tags.length > 0 ? { tags: applyTagChange([], { add: tags }) } : {})
   };
 
-  try {
-    await ddbDocClient.send(new PutCommand({
-      TableName: getLookupTableName(),
-      Item: item,
-      ConditionExpression: 'attribute_not_exists(#id)',
-      ExpressionAttributeNames: { '#id': 'id' }
-    }));
-    console.info('putItem succeeded', { path: requestPath, id, ext });
-  } catch (err) {
-    if (err?.name !== 'ConditionalCheckFailedException') {
-      console.error('putItem failed', { path: requestPath, id, ext, error: err });
-      return serverError('Failed to write item', event);
-    }
-
-    // Another request registered the same id between our read and write.
-    try {
-      const existing = await getExistingItem(id);
-      return existing
-        ? await respondWithExisting(existing, ext, tags, event)
-        : serverError('Failed to resolve existing item', event);
-    } catch (lookupError) {
-      console.error('Failed to resolve existing item', { path: requestPath, id, error: lookupError });
-      return serverError('Failed to resolve existing item', event);
-    }
+  const created = await createItem(item);
+  if (created) {
+    console.info('putItem succeeded', { path, id, ext });
+    return jsonResponse(200, item, event);
   }
 
-  return jsonResponse(200, item, event);
-};
+  // Another request registered the same id between our read and our write.
+  const winner = await getItemById(id);
+  if (!winner) {
+    return serverError('Failed to resolve existing item', event);
+  }
+  return respondWithExisting(winner, ext, tags, event);
+}

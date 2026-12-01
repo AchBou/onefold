@@ -1,3 +1,6 @@
+// Environment settings, read when needed. A missing required value throws with its name,
+// so a misconfigured deploy fails loudly instead of half-working.
+
 const requireEnv = (name, value) => {
   if (!value) {
     throw new Error(`Missing required environment variable: ${name}`);
@@ -8,6 +11,11 @@ const requireEnv = (name, value) => {
 
 export function getLookupTableName() {
   return requireEnv('LOOKUP_TABLE', process.env.LOOKUP_TABLE);
+}
+
+/** Table of paired devices (see src/devices/device-repository.mjs). */
+export function getDevicesTableName() {
+  return requireEnv('DEVICES_TABLE', process.env.DEVICES_TABLE);
 }
 
 export function getMobileReadTokenTtlSeconds() {

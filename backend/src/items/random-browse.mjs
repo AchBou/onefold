@@ -1,3 +1,10 @@
+// The shuffled browse feed.
+//
+// Active items are loaded through the RandomImageIndex (status + randomKey) and cached for a
+// short while. Each browse session gets a random seed; items are ordered by a hash of the
+// seed and the item id, so one session keeps a stable order while it pages with a cursor,
+// and a new session gets a fresh shuffle.
+
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';

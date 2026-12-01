@@ -8,7 +8,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { getBucketName, getBucketRegion, getLookupTableName } from '../config/env.mjs';
-import { findMissingAssets, originalObjectKey, thumbnailObjectKey } from './s3-objects.mjs';
+import { findMissingAssets, originalObjectKey, thumbnailObjectKey } from './storage.mjs';
 
 // Deleting from the vault is undoable for this long. The upload bucket keeps replaced or
 // deleted file versions for 30 days (lifecycle rule) and the item row expires through

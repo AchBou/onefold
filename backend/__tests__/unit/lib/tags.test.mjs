@@ -5,7 +5,7 @@ import {
   normalizeTag,
   parseTagFilter,
   parseTagList
-} from '../../../src/lib/tags.mjs';
+} from '../../../src/items/tags.mjs';
 
 describe('tags', () => {
   it('stores tags lowercase with single spaces, in any language', () => {

@@ -1,10 +1,10 @@
 process.env.LOOKUP_TABLE = 'onefold-items';
 process.env.BUCKET_NAME = 'test-upload-bucket';
 process.env.BUCKET_REGION = 'us-west-2';
-process.env.WRITE_API_KEY = 'test-write-api-key';
 process.env.READ_ACCESS_CODE = 'test-access-code';
 process.env.LOGIN_ATTEMPTS_TABLE = 'test-login-attempts';
 process.env.READ_ORIGIN_SECRET = 'test-read-origin-secret';
 process.env.MOBILE_READ_TOKEN_SECRET = 'test-mobile-read-token-secret';
 process.env.MOBILE_READ_TOKEN_TTL_SECONDS = '3600';
 process.env.MOBILE_SIGNED_URL_TTL_SECONDS = '900';
+process.env.DEVICES_TABLE = 'test-devices';

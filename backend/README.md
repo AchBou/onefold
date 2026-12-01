@@ -47,9 +47,16 @@ Mobile read endpoints:
 - `GET /api/mobile/{id}`
 - `GET /api/mobile/browse/random`
 
-Access endpoint:
+Access endpoints (the vault passphrase):
 
-- `POST /auth/session`
+- `POST /auth/session`: website login, sets signed CloudFront cookies
+- `POST /auth/mobile/session`: phone login, returns a one-hour session token
+- `POST /auth/devices` with `{ code, name }`: pairs a device (the desktop app) and returns its own long-lived token, once
+
+Device endpoints (paired device only):
+
+- `GET /api/devices`: paired devices, without secrets
+- `DELETE /api/devices/{deviceId}`: signs a device out at once
 
 Write and repair endpoints:
 
@@ -58,14 +65,14 @@ Write and repair endpoints:
 - `POST /api/uploads/sign`
 - `DELETE /api/assets/{id}`
 
-Write endpoints accept either the desktop uploader's key or a mobile session token:
+Who may call what is listed in one table in `src/auth/access.mjs`. In short, upload routes accept a paired device or a phone session; tags, delete, restore and device management need a paired device:
 
 ```http
-x-api-key: <write-api-key>
-Authorization: Bearer <token from POST /auth/mobile/session>
+Authorization: Bearer ofd_<deviceId>.<secret>          (paired device)
+Authorization: Bearer <token from POST /auth/mobile/session>   (phone)
 ```
 
-`DELETE /api/assets/{id}` accepts only the write key.
+Device tokens are random; the Devices table stores only their SHA-256, so a copy of the table cannot sign in.
 
 For originals, `POST /api/uploads/sign` returns an `x-amz-checksum-sha256` header (the id's SHA-256 in base64). Send every returned header with the S3 `PUT`; S3 rejects the upload if the body does not hash to the id.
 
@@ -83,10 +90,11 @@ Use `env.example.json` as the starting point for local SAM environment values.
 Required runtime env:
 
 - `LOOKUP_TABLE`
+- `DEVICES_TABLE`
 - `BUCKET_NAME`
 - `BUCKET_REGION`
 - `CORS_ALLOWED_ORIGINS`
-- `APP_SECRETS_SECRET_ARN` (deployed). Without it, local runs and tests read `WRITE_API_KEY`, `READ_ORIGIN_SECRET`, `MOBILE_READ_TOKEN_SECRET` and `READ_ACCESS_CODE(_HASH)` from env instead.
+- `APP_SECRETS_SECRET_ARN` (deployed). Without it, local runs and tests read `READ_ORIGIN_SECRET`, `MOBILE_READ_TOKEN_SECRET` and `READ_ACCESS_CODE(_HASH)` from env instead.
 
 Matching SAM parameters:
 
@@ -113,14 +121,13 @@ Notes:
 - `FrontendBucketName` is the private S3 bucket that stores the built frontend assets. S3 website hosting is not required.
 - `BucketName` is now both the upload target and the protected media origin behind CloudFront OAC.
 - `AppSecretsSecretArn` points to a Secrets Manager JSON secret with these fields:
-  - `writeApiKey`
   - `readAccessCodeHash` (set with `npm run set-access-code`)
   - `readAccessCode` (legacy plaintext; only used while `readAccessCodeHash` is unset)
   - `readOriginSecret`
   - `mobileReadTokenSecret`
 - Lambdas read every field of this secret at runtime (cached 1 minute), so values never appear in the Lambda console and changing one needs no deploy: it is live within a minute.
 - `readAccessCodeHash` is an scrypt hash of the passphrase users enter on the web access page and the mobile unlock screen.
-- `writeApiKey` rotation: put a new value in the secret and update the desktop uploader's `VITE_WRITE_API_KEY`. Nothing else to change.
+- There is no shared desktop key. Each PC pairs with the passphrase and gets its own token; remove a lost PC from the Devices panel of any other paired PC (or delete its row in the Devices table).
 - `readOriginSecret` is injected by CloudFront into the raw API origin so the web read routes cannot be called directly on the `execute-api` hostname. CloudFront's copy is resolved at deploy time, so rotating this one field also needs a deploy that changes the distribution; until then web reads fail.
 - `mobileReadTokenSecret` signs the short-lived bearer tokens returned by `POST /auth/mobile/session`.
 - `MobileReadTokenTtlSeconds` defaults to `3600` seconds, which keeps a successful mobile session for 1 hour. Sessions are kept short on purpose: this is a private vault, so the limit bounds what an unattended device exposes.
@@ -248,7 +255,6 @@ Create another Secrets Manager secret for the app auth values:
 
 ```json
 {
-  "writeApiKey": "replace-with-write-api-key",
   "readAccessCodeHash": "set-with-npm-run-set-access-code",
   "readOriginSecret": "replace-with-long-random-string",
   "mobileReadTokenSecret": "replace-with-different-long-random-string"

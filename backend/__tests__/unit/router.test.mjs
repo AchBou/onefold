@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { createRouter } from '../../src/lib/router.mjs';
+import { createRouter } from '../../src/http/router.mjs';
 
 describe('createRouter', () => {
   it('should dispatch by HTTP API route key', async () => {

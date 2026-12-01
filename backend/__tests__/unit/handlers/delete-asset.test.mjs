@@ -1,3 +1,4 @@
+import { allowPairedDevice, DEVICE_AUTHORIZATION, ITEMS_TABLE } from '../../../test-support/paired-device.mjs';
 import { DeleteObjectCommand, HeadObjectCommand, ListObjectVersionsCommand, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
@@ -6,13 +7,13 @@ import {
   listDeletedAssetsHandler,
   restoreAssetHandler
 } from '../../../src/handlers/assets/delete-asset.mjs';
-import { issueMobileReadToken } from '../../../src/lib/auth.mjs';
+import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
 
 const id = 'd'.repeat(64);
-const writeKey = { 'x-api-key': process.env.WRITE_API_KEY };
+const fromDevice = { authorization: DEVICE_AUTHORIZATION };
 const notFound = () => Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } });
 
-const call = (handler, method, headers = writeKey) => handler({ httpMethod: method, headers, pathParameters: { id } });
+const call = (handler, method, headers = fromDevice) => handler({ httpMethod: method, headers, pathParameters: { id } });
 
 describe('delete from the vault', () => {
   const ddbMock = mockClient(DynamoDBDocumentClient);
@@ -20,6 +21,7 @@ describe('delete from the vault', () => {
 
   beforeEach(() => {
     ddbMock.reset();
+    allowPairedDevice(ddbMock);
     s3Mock.reset();
     ddbMock.on(UpdateCommand).resolves({});
     s3Mock.on(DeleteObjectCommand).resolves({});
@@ -28,7 +30,7 @@ describe('delete from the vault', () => {
 
   describe('DELETE /api/assets/{id}', () => {
     it('hides the item, sets a 30-day expiry and deletes both files', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'webm', status: 'active', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'webm', status: 'active', tags: ['beach'] } });
 
       const result = await call(deleteAssetHandler, 'DELETE');
 
@@ -46,7 +48,7 @@ describe('delete from the vault', () => {
     });
 
     it('hides the item before touching files, so a failed file delete never shows a broken item', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', status: 'active' } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', status: 'active' } });
       s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 down'));
 
       const result = await call(deleteAssetHandler, 'DELETE');
@@ -56,7 +58,7 @@ describe('delete from the vault', () => {
     });
 
     it('does nothing for an item that does not exist or is already deleted', async () => {
-      ddbMock.on(GetCommand).resolvesOnce({}).resolves({ Item: { id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000 } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolvesOnce({}).resolves({ Item: { id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000 } });
 
       expect(JSON.parse((await call(deleteAssetHandler, 'DELETE')).body)).toEqual({ id, deleted: false });
       expect(JSON.parse((await call(deleteAssetHandler, 'DELETE')).body).deleted).toBe(true);
@@ -64,7 +66,7 @@ describe('delete from the vault', () => {
       expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0);
     });
 
-    it('only accepts the desktop write key', async () => {
+    it('only accepts a paired device', async () => {
       const { token } = await issueMobileReadToken();
 
       expect((await call(deleteAssetHandler, 'DELETE', { authorization: `Bearer ${token}` })).statusCode).toBe(401);
@@ -84,7 +86,7 @@ describe('delete from the vault', () => {
     }
 
     it('removes the delete markers and makes the item active again', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: deletedItem });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: deletedItem });
       s3Mock.on(ListObjectVersionsCommand).callsFake((input) => versionsWithMarker(input.Prefix));
 
       const result = await call(restoreAssetHandler, 'POST');
@@ -99,7 +101,7 @@ describe('delete from the vault', () => {
     });
 
     it('refuses and changes nothing when the old files are gone', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: deletedItem });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: deletedItem });
       s3Mock.on(ListObjectVersionsCommand).resolves({});
       s3Mock.on(HeadObjectCommand).rejects(notFound());
 
@@ -111,7 +113,7 @@ describe('delete from the vault', () => {
     });
 
     it('reports items that are gone for good', async () => {
-      ddbMock.on(GetCommand).resolves({});
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({});
 
       expect((await call(restoreAssetHandler, 'POST')).statusCode).toBe(404);
     });
@@ -131,7 +133,7 @@ describe('delete from the vault', () => {
         DeleteMarkers: [{ Key: input.Prefix, VersionId: 'm', LastModified: new Date('2026-11-01') }]
       }));
 
-      const result = await listDeletedAssetsHandler({ httpMethod: 'GET', headers: writeKey });
+      const result = await listDeletedAssetsHandler({ httpMethod: 'GET', headers: fromDevice });
       const { items } = JSON.parse(result.body);
 
       expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.ExpressionAttributeValues).toEqual({ ':deleted': 'deleted' });

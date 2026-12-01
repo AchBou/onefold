@@ -1,7 +1,7 @@
 import { mockClient } from 'aws-sdk-client-mock';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
-import { resetAccessCodeCache, verifyAccessCode } from '../../../src/lib/access-code.mjs';
-import { hashPassphrase } from '../../../src/lib/passphrase-hash.mjs';
+import { resetAccessCodeCache, verifyAccessCode } from '../../../src/auth/access-code.mjs';
+import { hashPassphrase } from '../../../src/auth/passphrase-hash.mjs';
 
 const secretsMock = mockClient(SecretsManagerClient);
 

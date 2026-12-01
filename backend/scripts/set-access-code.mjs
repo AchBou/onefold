@@ -21,7 +21,7 @@ import {
   normalizePassphrase,
   plaintextCodeMatches,
   verifyPassphrase
-} from '../src/lib/passphrase-hash.mjs';
+} from '../src/auth/passphrase-hash.mjs';
 import { describeStack, parseArgs, readFunctionEnv, resolveRegion } from './lib/stack-config.mjs';
 
 function promptHidden(question) {

@@ -1,3 +1,11 @@
+// Where an item's files live in S3, and whether they are there.
+//
+//   original:   files/<hash>.<ext>
+//   thumbnail:  thumbnails/thumbnail-<hash>.jpeg
+//
+// Every app and the CloudFront paths assume this layout. Build keys only with the two
+// functions below, so a future change (for example a per-user prefix) happens in one place.
+
 import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getBucketName, getBucketRegion } from '../config/env.mjs';
 

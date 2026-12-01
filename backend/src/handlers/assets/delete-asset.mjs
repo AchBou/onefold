@@ -1,70 +1,73 @@
-import { requireWriteApiKey } from '../../lib/auth.mjs';
-import { isDeleted, listDeletedItems, restoreItem, softDeleteItem } from '../../lib/deletion.mjs';
-import { badRequest, conflict, jsonResponse, notFound, serverError } from '../../lib/http.mjs';
-import { getItemById } from '../../lib/items-repository.mjs';
-import { guardRequest } from '../../lib/request-guards.mjs';
-import { isValidImageId } from '../../lib/validation.mjs';
+import { Access } from '../../auth/access.mjs';
+import { defineRoute } from '../../http/define-route.mjs';
+import { getPathParam } from '../../http/request.mjs';
+import { badRequest, conflict, jsonResponse, notFound } from '../../http/responses.mjs';
+import { isDeleted, listDeletedItems, restoreItem, softDeleteItem } from '../../items/deletion.mjs';
+import { getItemById } from '../../items/items-repository.mjs';
+import { isValidImageId } from '../../items/media-rules.mjs';
 
-async function guardDesktop(event, handlerName, method) {
-  return guardRequest(event, { handlerName, method, allowOptions: true, authorize: requireWriteApiKey });
+// Delete, restore and the Deleted list. All three need a paired device: the phone can
+// remove files from itself, but never from the vault.
+
+/** The date until which a deleted item can still be restored, or null. */
+function restorableUntil(item) {
+  return item.expiresAt ? new Date(item.expiresAt * 1000).toISOString() : null;
 }
 
 /**
- * DELETE /api/assets/{id}: removes an item from the vault. It disappears from every app at
- * once; its files and row stay restorable for 30 days (POST /api/assets/{id}/restore).
- * Desktop write key only.
+ * DELETE /api/assets/{id}
+ *
+ * Removes an item from the vault. It disappears from every app at once; its files and row
+ * stay restorable for 30 days (POST /api/assets/{id}/restore). Deleting twice is harmless.
  */
-export const deleteAssetHandler = async (event) => {
-  const guardError = await guardDesktop(event, 'deleteAsset', 'DELETE');
-  if (guardError) {
-    return guardError;
-  }
+export const deleteAssetHandler = defineRoute({
+  name: 'deleteAsset',
+  method: 'DELETE',
+  access: Access.DEVICE,
+  failureMessage: 'Failed to delete the item',
+  async handle({ event }) {
+    const id = getPathParam(event, 'id');
+    if (!isValidImageId(id)) {
+      return badRequest('Invalid image id', event);
+    }
 
-  const id = event?.pathParameters?.id;
-  if (!isValidImageId(id)) {
-    return badRequest('Invalid image id', event);
-  }
-
-  try {
     const item = await getItemById(id);
     if (!item) {
       return jsonResponse(200, { id, deleted: false }, event);
     }
+
     if (isDeleted(item)) {
       return jsonResponse(200, {
         id,
         deleted: true,
         deletedAt: item.deletedAt || null,
-        restorableUntil: item.expiresAt ? new Date(item.expiresAt * 1000).toISOString() : null
+        restorableUntil: restorableUntil(item)
       }, event);
     }
 
     const result = await softDeleteItem(item);
     console.info('deleteAsset succeeded', { id });
     return jsonResponse(200, { id, deleted: true, ...result }, event);
-  } catch (error) {
-    console.error('Error deleting asset', { id, error: error?.message || String(error) });
-    return serverError('Failed to delete the item', event);
   }
-};
+});
 
 /** POST /api/assets/{id}/restore: undoes a delete while the old file versions still exist. */
-export const restoreAssetHandler = async (event) => {
-  const guardError = await guardDesktop(event, 'restoreAsset', 'POST');
-  if (guardError) {
-    return guardError;
-  }
+export const restoreAssetHandler = defineRoute({
+  name: 'restoreAsset',
+  method: 'POST',
+  access: Access.DEVICE,
+  failureMessage: 'Failed to restore the item',
+  async handle({ event }) {
+    const id = getPathParam(event, 'id');
+    if (!isValidImageId(id)) {
+      return badRequest('Invalid image id', event);
+    }
 
-  const id = event?.pathParameters?.id;
-  if (!isValidImageId(id)) {
-    return badRequest('Invalid image id', event);
-  }
-
-  try {
     const item = await getItemById(id);
     if (!item) {
       return notFound('This item is gone for good', event);
     }
+
     if (!isDeleted(item)) {
       return jsonResponse(200, { id, restored: true, item }, event);
     }
@@ -73,25 +76,19 @@ export const restoreAssetHandler = async (event) => {
     if (!result.restored) {
       return conflict('The deleted files are no longer available to restore', event, { missing: result.missing });
     }
+
     console.info('restoreAsset succeeded', { id });
     return jsonResponse(200, { id, restored: true, item: await getItemById(id) }, event);
-  } catch (error) {
-    console.error('Error restoring asset', { id, error: error?.message || String(error) });
-    return serverError('Failed to restore the item', event);
   }
-};
+});
 
 /** GET /api/desktop/deleted: deleted items that can still be restored, with a preview. */
-export const listDeletedAssetsHandler = async (event) => {
-  const guardError = await guardDesktop(event, 'listDeletedAssets', 'GET');
-  if (guardError) {
-    return guardError;
-  }
-
-  try {
+export const listDeletedAssetsHandler = defineRoute({
+  name: 'listDeletedAssets',
+  method: 'GET',
+  access: Access.DEVICE,
+  failureMessage: 'Failed to list deleted items',
+  async handle({ event }) {
     return jsonResponse(200, { items: await listDeletedItems() }, event);
-  } catch (error) {
-    console.error('Error listing deleted assets', { error: error?.message || String(error) });
-    return serverError('Failed to list deleted items', event);
   }
-};
+});

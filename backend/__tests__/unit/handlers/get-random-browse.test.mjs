@@ -1,7 +1,7 @@
 import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { getRandomBrowseHandler } from '../../../src/handlers/browse/get-random-browse.mjs';
-import { resetActiveItemsCache } from '../../../src/lib/random-browse.mjs';
+import { resetActiveItemsCache } from '../../../src/items/random-browse.mjs';
 
 const hexId = (index) => index.toString(16).padStart(64, '0');
 const makeItems = (count) => Array.from({ length: count }, (_, index) => ({

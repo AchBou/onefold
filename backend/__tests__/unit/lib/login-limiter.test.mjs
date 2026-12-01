@@ -6,7 +6,7 @@ import {
   PutCommand,
   UpdateCommand
 } from '@aws-sdk/lib-dynamodb';
-import { checkLoginAllowed, recordLoginFailure } from '../../../src/lib/login-limiter.mjs';
+import { checkLoginAllowed, recordLoginFailure } from '../../../src/auth/login-limiter.mjs';
 
 const NOW = 1_800_000_000;
 const HOUR_KEY = `global#${Math.floor(NOW / 3600)}`;

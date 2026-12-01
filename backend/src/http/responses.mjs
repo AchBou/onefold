@@ -1,8 +1,11 @@
+// Every HTTP answer the API sends: JSON with CORS headers for the allowed app origins, and
+// one helper per error status, so error bodies always look like { code, message }.
+
 export const jsonHeaders = {
   'Content-Type': 'application/json'
 };
 
-const corsAllowHeaders = 'content-type,authorization,x-api-key,x-requested-with';
+const corsAllowHeaders = 'content-type,authorization,x-requested-with';
 const corsAllowMethods = 'GET,POST,PUT,PATCH,DELETE,OPTIONS';
 
 function getAllowedCorsOrigins() {

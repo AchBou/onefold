@@ -1,4 +1,6 @@
-import { getAppSecrets, resetAppSecretsCache } from './app-secrets.mjs';
+// Checks the vault passphrase against the stored scrypt hash (see passphrase-hash.mjs).
+
+import { getAppSecrets, resetAppSecretsCache } from '../config/app-secrets.mjs';
 import { plaintextCodeMatches, verifyPassphrase } from './passphrase-hash.mjs';
 
 export const resetAccessCodeCache = resetAppSecretsCache;

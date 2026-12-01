@@ -1,16 +1,17 @@
+import { allowPairedDevice, DEVICE_AUTHORIZATION, ITEMS_TABLE } from '../../../test-support/paired-device.mjs';
 import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { jest } from '@jest/globals';
 import { putItemHandler } from '../../../src/handlers/put-item.mjs';
-import { issueMobileReadToken } from '../../../src/lib/auth.mjs';
+import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
 
 const notFoundError = () => Object.assign(new Error('NotFound'), {
   name: 'NotFound',
   $metadata: { httpStatusCode: 404 }
 });
 
-function register(body, headers = { 'x-api-key': 'test-write-api-key' }) {
+function register(body, headers = { authorization: DEVICE_AUTHORIZATION }) {
   return putItemHandler({ httpMethod: 'POST', headers, body: JSON.stringify(body) });
 }
 
@@ -20,8 +21,9 @@ describe('Test putItemHandler', () => {
 
   beforeEach(() => {
     ddbMock.reset();
+    allowPairedDevice(ddbMock);
     s3Mock.reset();
-    ddbMock.on(GetCommand).resolves({});
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({});
     ddbMock.on(PutCommand).resolves({});
     s3Mock.on(HeadObjectCommand).resolves({});
     jest.spyOn(Math, 'random').mockReturnValue(0.42);
@@ -93,7 +95,7 @@ describe('Test putItemHandler', () => {
   it('should return an existing item unchanged without checking S3 (retries and repairs)', async () => {
     const id = 'a'.repeat(64);
     const existing = { id, ext: 'jpg', date: '2025-01-01T00:00:00.000Z', status: 'active', randomKey: 0.11 };
-    ddbMock.on(GetCommand).resolves({ Item: existing });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: existing });
     s3Mock.on(HeadObjectCommand).rejects(notFoundError());
 
     const result = await register({ id, ext: 'jpg', date: '2030-01-01T00:00:00.000Z' });
@@ -106,7 +108,7 @@ describe('Test putItemHandler', () => {
 
   it('should reject a duplicate id registered with a different extension', async () => {
     const id = 'c'.repeat(64);
-    ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg' } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg' } });
 
     const result = await register({ id, ext: 'png' });
 
@@ -117,7 +119,7 @@ describe('Test putItemHandler', () => {
   it('should return the winner when another request registers the same id first', async () => {
     const id = 'a'.repeat(64);
     const winner = { id, ext: 'jpg', status: 'active', randomKey: 0.9 };
-    ddbMock.on(GetCommand).resolvesOnce({}).resolves({ Item: winner });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolvesOnce({}).resolves({ Item: winner });
     ddbMock.on(PutCommand).rejects(Object.assign(new Error('already exists'), {
       name: 'ConditionalCheckFailedException'
     }));
@@ -128,7 +130,7 @@ describe('Test putItemHandler', () => {
     expect(JSON.parse(result.body)).toEqual(winner);
   });
 
-  it('should reject missing api key', async () => {
+  it('should reject a request with no credentials', async () => {
     const result = await register({ id: 'b'.repeat(64), ext: 'jpg' }, {});
 
     expect(result.statusCode).toEqual(401);
@@ -153,7 +155,7 @@ describe('Test putItemHandler', () => {
 
   it('should add tags to an item that is already saved', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
     ddbMock.on(UpdateCommand).resolves({});
 
     const result = await register({ id, ext: 'jpg', tags: ['sun'] });
@@ -167,7 +169,7 @@ describe('Test putItemHandler', () => {
 
   it('should bring back a deleted item when its files are uploaded again', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(GetCommand).resolves({
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({
       Item: { id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000, randomKey: 0.3, tags: ['beach'] }
     });
     ddbMock.on(UpdateCommand).resolves({});
@@ -187,7 +189,7 @@ describe('Test putItemHandler', () => {
 
   it('should not bring back a deleted item before its files are uploaded', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(GetCommand).resolves({ Item: { id, ext: 'jpg', status: 'deleted' } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', status: 'deleted' } });
     s3Mock.on(HeadObjectCommand).rejects(notFoundError());
 
     const result = await register({ id, ext: 'jpg' });

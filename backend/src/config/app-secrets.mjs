@@ -11,7 +11,6 @@ let cachedAt = 0;
 function pick(source) {
   const read = (key) => (typeof source[key] === 'string' ? source[key] : '');
   return {
-    writeApiKey: read('writeApiKey'),
     readOriginSecret: read('readOriginSecret'),
     mobileReadTokenSecret: read('mobileReadTokenSecret'),
     readAccessCodeHash: read('readAccessCodeHash'),
@@ -21,7 +20,6 @@ function pick(source) {
 
 function loadFromEnv() {
   return pick({
-    writeApiKey: process.env.WRITE_API_KEY,
     readOriginSecret: process.env.READ_ORIGIN_SECRET,
     mobileReadTokenSecret: process.env.MOBILE_READ_TOKEN_SECRET,
     readAccessCodeHash: process.env.READ_ACCESS_CODE_HASH,

@@ -1,3 +1,9 @@
+// What counts as a valid media file in the vault.
+//
+// - id:  the file's SHA-256 as 64 hex characters (the content hash is the identity)
+// - ext: one of the supported photo and video extensions
+// - size limits for originals and thumbnails, checked before an upload URL is signed
+
 const HASH_RE = /^[a-fA-F0-9]{64}$/;
 const EXT_RE = /^(jpe?g|png|gif|webp|bmp|tiff?|webm|mp4)$/i;
 const MIME_BY_EXT = Object.freeze({
@@ -34,12 +40,4 @@ export function getMimeTypeForImageExt(ext) {
 
 export function isValidContentLength(sizeBytes, maxBytes) {
   return Number.isSafeInteger(sizeBytes) && sizeBytes > 0 && sizeBytes <= maxBytes;
-}
-
-export function parseJsonBody(event) {
-  try {
-    return JSON.parse(event?.body || '{}');
-  } catch {
-    return null;
-  }
 }

@@ -1,5 +1,5 @@
 import { getByIdHandler, getMobileByIdHandler } from '../../../src/handlers/get-by-id.mjs';
-import { issueMobileReadToken } from '../../../src/lib/auth.mjs';
+import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
 import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from "aws-sdk-client-mock";
  

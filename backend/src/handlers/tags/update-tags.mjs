@@ -1,38 +1,41 @@
-import { requireWriteApiKey } from '../../lib/auth.mjs';
-import { badRequest, jsonResponse, notFound, serverError } from '../../lib/http.mjs';
-import { getItemById, setItemTags } from '../../lib/items-repository.mjs';
-import { guardRequest } from '../../lib/request-guards.mjs';
-import { applyTagChange, itemTags, MAX_TAGS_PER_ITEM, parseTagList } from '../../lib/tags.mjs';
-import { isValidImageId, parseJsonBody } from '../../lib/validation.mjs';
+import { Access } from '../../auth/access.mjs';
+import { defineRoute } from '../../http/define-route.mjs';
+import { getPathParam, parseJsonBody } from '../../http/request.mjs';
+import { badRequest, jsonResponse, notFound } from '../../http/responses.mjs';
+import { getItemById, setItemTags } from '../../items/items-repository.mjs';
+import { isValidImageId } from '../../items/media-rules.mjs';
+import { applyTagChange, itemTags, MAX_TAGS_PER_ITEM, parseTagList } from '../../items/tags.mjs';
+
+const INVALID_TAGS_MESSAGE = 'Invalid tags: use letters, digits, spaces, "-" or "_", up to 32 characters each';
+
+function sameTags(a, b) {
+  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+}
 
 /**
- * PATCH /api/assets/{id}/tags with { add: [...], remove: [...] }. Tagging is desktop-only,
- * so this takes the write key, not a mobile session. Returns the item's tags afterwards.
+ * PATCH /api/assets/{id}/tags with { add: [...], remove: [...] }
+ *
+ * Tagging is done from the desktop app only, so this needs a paired device. Answers the
+ * item's tags after the change: { id, tags }.
  */
-export const updateTagsHandler = async (event) => {
-  const guardError = await guardRequest(event, {
-    handlerName: 'updateTags',
-    method: 'PATCH',
-    allowOptions: true,
-    authorize: requireWriteApiKey
-  });
-  if (guardError) {
-    return guardError;
-  }
+export const updateTagsHandler = defineRoute({
+  name: 'updateTags',
+  method: 'PATCH',
+  access: Access.DEVICE,
+  failureMessage: 'Failed to update tags',
+  async handle({ event }) {
+    const id = getPathParam(event, 'id');
+    if (!isValidImageId(id)) {
+      return badRequest('Invalid image id', event);
+    }
 
-  const id = event?.pathParameters?.id;
-  if (!isValidImageId(id)) {
-    return badRequest('Invalid image id', event);
-  }
+    const body = parseJsonBody(event);
+    const add = parseTagList(body?.add);
+    const remove = parseTagList(body?.remove);
+    if (!body || !add || !remove) {
+      return badRequest(INVALID_TAGS_MESSAGE, event);
+    }
 
-  const body = parseJsonBody(event);
-  const add = parseTagList(body?.add);
-  const remove = parseTagList(body?.remove);
-  if (!body || !add || !remove) {
-    return badRequest('Invalid tags: use letters, digits, spaces, "-" or "_", up to 32 characters each', event);
-  }
-
-  try {
     const item = await getItemById(id);
     if (!item) {
       return notFound('Item not found', event);
@@ -44,16 +47,18 @@ export const updateTagsHandler = async (event) => {
       return badRequest(`An item can have at most ${MAX_TAGS_PER_ITEM} tags`, event);
     }
 
-    const unchanged = tags.length === current.length && tags.every((tag, index) => tag === current[index]);
-    if (!unchanged) {
-      await setItemTags(id, tags);
+    if (!sameTags(tags, current)) {
+      try {
+        await setItemTags(id, tags);
+      } catch (error) {
+        // The item was deleted between our read and our write.
+        if (error?.name === 'ConditionalCheckFailedException') {
+          return notFound('Item not found', event);
+        }
+        throw error;
+      }
     }
+
     return jsonResponse(200, { id, tags }, event);
-  } catch (error) {
-    if (error?.name === 'ConditionalCheckFailedException') {
-      return notFound('Item not found', event);
-    }
-    console.error('updateTags failed', { id, error });
-    return serverError('Failed to update tags', event);
   }
-};
+});

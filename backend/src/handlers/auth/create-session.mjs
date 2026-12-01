@@ -1,7 +1,13 @@
+// POST /auth/session: the website's passphrase login.
+//
+// On success the browser gets CloudFront signed cookies, which let it load the web vault and
+// its media through CloudFront for ACCESS_COOKIE_TTL_SECONDS. The form posts here and is
+// redirected back, so answers are 303 redirects rather than JSON.
+
 import crypto from 'node:crypto';
 import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
-import { attemptLogin } from '../../lib/login-flow.mjs';
-import { getRequestMethod } from '../../lib/request-guards.mjs';
+import { attemptLogin } from '../../auth/login-flow.mjs';
+import { getRequestMethod } from '../../http/request.mjs';
 
 const secretsClient = new SecretsManagerClient({});
 let cachedPrivateKey = null;

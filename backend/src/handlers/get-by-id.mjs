@@ -1,57 +1,57 @@
-import { requireMobileReadToken, requireReadOriginSecret } from '../lib/auth.mjs';
-import { badRequest, jsonResponse, notFound, serverError } from '../lib/http.mjs';
-import { isDeleted } from '../lib/deletion.mjs';
-import { getItemById } from '../lib/items-repository.mjs';
-import { createSignedMediaView } from '../lib/mobile-media.mjs';
-import { guardRequest } from '../lib/request-guards.mjs';
-import { isValidImageId } from '../lib/validation.mjs';
+import { Access } from '../auth/access.mjs';
+import { defineRoute } from '../http/define-route.mjs';
+import { getPathParam } from '../http/request.mjs';
+import { badRequest, jsonResponse, notFound } from '../http/responses.mjs';
+import { isDeleted } from '../items/deletion.mjs';
+import { getItemById } from '../items/items-repository.mjs';
+import { withSignedMediaLinks } from '../items/media-links.mjs';
+import { isValidImageId } from '../items/media-rules.mjs';
 
-/** Web and mobile lookups share everything except auth and how the item is presented. */
-function createGetByIdHandler({ handlerName, authorize, allowOptions = false, presentItem = null }) {
-  return async (event) => {
-    const guardError = await guardRequest(event, {
-      handlerName,
-      method: 'GET',
-      allowOptions,
-      authorize
-    });
-    if (guardError) {
-      return guardError;
-    }
+/** Loads an item, treating a deleted one as missing: it is gone for every app. */
+async function findVisibleItem(id) {
+  const item = await getItemById(id);
+  return isDeleted(item) ? null : item;
+}
 
-    const id = event?.pathParameters?.id;
+/**
+ * GET /api/{id}: one item for the website.
+ *
+ * The website treats a `null` body as "not found", so this answers 200 with null rather
+ * than 404 (older website builds rely on it).
+ */
+export const getByIdHandler = defineRoute({
+  name: 'getById',
+  method: 'GET',
+  access: Access.WEB,
+  preflight: false,
+  failureMessage: 'Failed to get item',
+  async handle({ event }) {
+    const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
-    try {
-      const found = await getItemById(id);
-      // A deleted item is gone for every app, even while it can still be restored.
-      const item = isDeleted(found) ? null : found;
-      if (!presentItem) {
-        // The web client treats a null body as "not found".
-        return jsonResponse(200, item || null, event);
-      }
-      if (!item) {
-        return notFound('Media was not found', event);
-      }
-      return jsonResponse(200, await presentItem(item), event);
-    } catch (error) {
-      console.error(`${handlerName} failed`, { id, error: error?.message || String(error) });
-      return serverError('Failed to get item', event);
-    }
-  };
-}
-
-export const getByIdHandler = createGetByIdHandler({
-  handlerName: 'getById',
-  authorize: requireReadOriginSecret
+    return jsonResponse(200, await findVisibleItem(id), event);
+  }
 });
 
-// Mobile items carry presigned S3 URLs because the app has no CloudFront cookies.
-export const getMobileByIdHandler = createGetByIdHandler({
-  handlerName: 'getMobileById',
-  authorize: requireMobileReadToken,
-  allowOptions: true,
-  presentItem: createSignedMediaView
+/** GET /api/mobile/{id}: one item for the phone, with signed media links. */
+export const getMobileByIdHandler = defineRoute({
+  name: 'getMobileById',
+  method: 'GET',
+  access: Access.PHONE,
+  failureMessage: 'Failed to get item',
+  async handle({ event }) {
+    const id = getPathParam(event, 'id');
+    if (!isValidImageId(id)) {
+      return badRequest('Invalid image id', event);
+    }
+
+    const item = await findVisibleItem(id);
+    if (!item) {
+      return notFound('Media was not found', event);
+    }
+
+    return jsonResponse(200, await withSignedMediaLinks(item), event);
+  }
 });

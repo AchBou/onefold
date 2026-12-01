@@ -4,7 +4,7 @@ import {
   parsePassphraseHash,
   plaintextCodeMatches,
   verifyPassphrase
-} from '../../../src/lib/passphrase-hash.mjs';
+} from '../../../src/auth/passphrase-hash.mjs';
 
 describe('passphrase hashing', () => {
   it('verifies the right passphrase and rejects a wrong one', async () => {
