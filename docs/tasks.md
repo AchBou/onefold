@@ -6,7 +6,7 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
 
 1. **Fork and rename** (done): fresh repository, `apps/` + `backend/` layout, new name, icons and wording.
 2. **Security groundwork**
-   - [ ] Per-device tokens from pairing a device with the vault, replacing the shared desktop `x-api-key`
+   - [x] Per-device tokens from pairing a device with the vault, replacing the shared desktop key (desktop pairs on first launch; Devices panel lists and removes PCs)
    - [ ] User-scoped keys (`<userId>#<hash>` in DynamoDB, `u/<userId>/...` in S3) with a single default user, so several users can come later without a migration
    - [ ] Review the passphrase and lockout model for self-hosters (per-IP limits, not only global)
 3. **Self-host release**
@@ -76,7 +76,7 @@ Backend:
 - [x] SAM-managed DynamoDB metadata table
 - [x] `RandomImageIndex` on `status` and `randomKey`
 - [x] Passphrase-protected read endpoints for single item, random item, and randomized browse (web cookies, mobile session)
-- [x] Write endpoints accept the desktop `x-api-key` or a mobile session; uploads are checksum-verified by S3
+- [x] Write endpoints accept a paired device token or a mobile session; uploads are checksum-verified by S3
 - [x] Three routed Lambdas (auth, read, write) with secrets read at runtime
 - [x] Presigned S3 upload signing for originals and thumbnails
 - [x] Asset integrity endpoint for repair-aware clients

@@ -74,12 +74,12 @@ sam deploy --guided
 - Original files are expected at CloudFront path `files/<hash>.<ext>`.
 - Thumbnails are expected at CloudFront path `thumbnails/thumbnail-<hash>.jpeg`.
 - The frontend defaults to same-origin `/api` and `/` for API and media paths. `PUBLIC_API_BASE_URL` and `PUBLIC_CLOUDFRONT_BASE_URL` are optional overrides for non-standard deployments.
-- The serverless app requires `LOOKUP_TABLE`, `BUCKET_NAME`, `BUCKET_REGION`, and `CORS_ALLOWED_ORIGINS` from runtime env or SAM parameters. Secrets (write key, origin secret, mobile token secret, passphrase hash) are read at runtime from the Secrets Manager secret in `APP_SECRETS_SECRET_ARN` via `src/lib/app-secrets.mjs`; do not reintroduce `{{resolve:secretsmanager}}` env vars on Lambdas.
+- The serverless app requires `LOOKUP_TABLE`, `BUCKET_NAME`, `BUCKET_REGION`, and `CORS_ALLOWED_ORIGINS` from runtime env or SAM parameters. Secrets (origin secret, mobile token secret, passphrase hash) are read at runtime from the Secrets Manager secret in `APP_SECRETS_SECRET_ARN` via `src/lib/app-secrets.mjs`; do not reintroduce `{{resolve:secretsmanager}}` env vars on Lambdas.
 - The mobile app requires only `apiBaseUrl` in `mobile.private.json`. It holds no API key: browse and upload both use the bearer session from the passphrase login, and the upload queue pauses while the vault is locked.
-- Upload, metadata, and integrity routes accept either the desktop `x-api-key` or a mobile session token. Delete stays desktop-key only.
-- Items may carry `tags` (a sorted list of lowercase strings, rules in `src/lib/tags.mjs`, mirrored in the desktop `src/lib/functions/tags.js`). Tagging is desktop-only: `PATCH /api/assets/{id}/tags` and tags on `POST /api` need the write key. Browse routes accept `tags=a,b` (items with all of them) or `untagged=1`. `GET /api/mobile/tags` and `GET /api/desktop/tags` list tags with counts; `GET /api/desktop/browse/random` feeds the desktop Watch tab. The phone only shows and filters tags.
+- Upload, metadata, and integrity routes accept a paired device token or a mobile session token. Tags, delete, restore and device management need a paired device. Desktop PCs pair once with the passphrase (`POST /auth/devices`) and keep their own token (`apps/desktop/src/lib/vault/deviceSession.svelte.js`); there is no shared write key.
+- Items may carry `tags` (a sorted list of lowercase strings, rules in `src/lib/tags.mjs`, mirrored in the desktop `src/lib/functions/tags.js`). Tagging is desktop-only: `PATCH /api/assets/{id}/tags` and tags on `POST /api` need a paired device. Browse routes accept `tags=a,b` (items with all of them) or `untagged=1`. `GET /api/mobile/tags` and `GET /api/desktop/tags` list tags with counts; `GET /api/desktop/browse/random` feeds the desktop Watch tab. The phone only shows and filters tags.
 - Presigned uploads of originals carry `x-amz-checksum-sha256` derived from the id, so S3 rejects bodies that do not hash to their id. Clients must send the headers returned by `/api/uploads/sign`.
-- The desktop uploader requires `VITE_API_BASE_URL` and `VITE_WRITE_API_KEY`. Its window runs under a CSP (`app.security.csp` in `tauri.conf.json`): media may only come from the app, local files through the asset protocol, `blob:` and `https://*.amazonaws.com`, and network calls go through the Tauri HTTP plugin. Add a source there before loading media from anywhere new.
+- The desktop uploader requires only `VITE_API_BASE_URL`; it pairs on first launch. Its window runs under a CSP (`app.security.csp` in `tauri.conf.json`): media may only come from the app, local files through the asset protocol, `blob:` and `https://*.amazonaws.com`, and network calls go through the Tauri HTTP plugin. Add a source there before loading media from anywhere new.
 - On Windows, the desktop uploader fetches `src-tauri/binaries/ffmpeg.exe` on demand via `npm run ffmpeg:ensure`. `npm run tauri -- dev` and `npm run tauri -- build` run that step automatically. On non-Windows, the ensure script is a no-op and the Rust command falls back to `ffmpeg` on `PATH`.
 - The upload bucket is configured per environment through `BUCKET_NAME`/`BucketName` in `us-west-2`; browser uploads require S3 bucket CORS for `http://localhost:1420`.
 
@@ -91,7 +91,6 @@ Mobile app private config is generated into `apps/mobile/src/lib/generated/priva
 Supported Vite env vars:
 
 - `VITE_API_BASE_URL`
-- `VITE_WRITE_API_KEY`
 
 Frontend deployment is automated through `.github/workflows/web-deploy.yml`. It builds `apps/web/`, syncs `apps/web/build/` to the frontend S3 bucket, and invalidates the frontend CloudFront distribution using the GitHub OIDC role in `FRONTEND_DEPLOY_ROLE_ARN`.
 
@@ -114,6 +113,8 @@ Do not commit real AWS credentials, local `.env` files, generated SAM build fold
 - Be careful changing S3 object key formats. Frontend, desktop uploader, and serverless handlers all assume the current `files/` and `thumbnails/` layout.
 - Keep SAM handlers compatible with HTTP API v2 events. Existing handlers read the method from either `event.httpMethod` or `event.requestContext.http.method`.
 - The backend runs three Lambdas (`AuthFunction`, `ReadFunction`, `WriteFunction`) that route by `event.routeKey`. A new route needs an `HttpApi` event in `template.yaml` and an entry in the matching `src/functions/*.mjs` route table; a unit test checks they match. Do not add per-route Lambdas back.
+- Backend layout: `src/http/` (request helpers, responses, router, `defineRoute`), `src/auth/` (caller strategies, the `Access` table, passphrase login), `src/devices/` (device tokens and repository), `src/items/` (items repository, storage keys, tags, browse, deletion), `src/handlers/` (one route's logic each), `src/functions/` (route tables). Write handlers with `defineRoute({ name, method, access, handle })` and pick access from `Access`; keep DynamoDB calls in the repositories.
+- Code style for all apps: plain, mid-level code that a person can follow. Name things for what they mean, keep a short comment at the top of each module saying what it is for, and prefer a small well-known pattern (factory, repository, strategy, facade) over clever tricks.
 - Do not reintroduce deleted legacy backend scripts unless there is a specific migration reason.
 
 ## Verification Expectations

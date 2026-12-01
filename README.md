@@ -97,7 +97,6 @@ Frontend public env, optional same-origin overrides:
 Desktop app env:
 
 - `VITE_API_BASE_URL`
-- `VITE_WRITE_API_KEY`
 
 Mobile private config (`apps/mobile/mobile.private.json`), no keys:
 
@@ -109,7 +108,7 @@ Backend runtime env or SAM parameters:
 - `BUCKET_NAME`
 - `BUCKET_REGION`
 - `CORS_ALLOWED_ORIGINS`
-- `APP_SECRETS_SECRET_ARN`: the write key, origin secret, mobile token secret and passphrase hash are read from this Secrets Manager secret at runtime (see `backend/README.md`)
+- `APP_SECRETS_SECRET_ARN`: the origin secret, mobile token secret and passphrase hash are read from this Secrets Manager secret at runtime (see `backend/README.md`)
 
 ## Verification
 

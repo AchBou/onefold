@@ -47,12 +47,11 @@ Maximum thumbnail size: `2097152` bytes.
 
 `POST /api/uploads/sign`
 
-Required headers (desktop sends the write key, mobile its passphrase session):
+Required headers (desktop sends its device token, mobile its passphrase session):
 
 ```http
 Content-Type: application/json
-x-api-key: <write-api-key>
-Authorization: Bearer <token from POST /auth/mobile/session>
+Authorization: Bearer <device token from POST /auth/devices, or phone token from POST /auth/mobile/session>
 ```
 
 Send every header the response returns with the S3 `PUT`. For originals that includes `x-amz-checksum-sha256` (the id as base64), so S3 rejects a body whose SHA-256 is not the id.

@@ -5,7 +5,7 @@
 - Everything sits behind one passphrase. The web gets CloudFront signed cookies from `POST /auth/session`; the mobile app gets a 1-hour bearer token from `POST /auth/mobile/session`. Only an scrypt hash of the passphrase is stored.
 - Wrong passphrases are counted across everyone: after `LoginGlobalFailuresPerHour` (default 20) in an hour, all logins pause for an hour. `npm run unlock-logins` clears it.
 - Web read routes only answer requests that carry CloudFront's origin secret header, so the raw `execute-api` URL is useless on its own.
-- Write routes (sign upload, register, integrity) accept the desktop `x-api-key` or a mobile session. Delete accepts only the write key. The mobile app ships no key.
+- Each desktop PC pairs once with the passphrase (`POST /auth/devices`) and gets its own random token. Only its SHA-256 is stored (Devices table), and any paired PC can remove another from the Devices panel, which signs it out at once. Upload routes (sign upload, register, integrity) accept a paired device or a phone session; tags, delete, restore and device management need a paired device. The access rules are one table in `backend/src/auth/access.mjs`. No app ships a key.
 - Every secret lives in one Secrets Manager secret that the Lambdas read at runtime (cached for a minute), so none appear in the Lambda console and rotating one needs no deploy. CloudFront's copy of the origin secret is the exception: it is resolved at deploy time.
 - Clients upload only through backend-issued presigned URLs, never with AWS credentials. Originals carry a SHA-256 checksum header, so S3 rejects content that does not match its id.
 - API Gateway CORS origins are controlled by the `AllowedCorsOrigins` SAM parameter.
