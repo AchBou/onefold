@@ -15,6 +15,8 @@
   import { fetchTagSummary, updateItemTags } from "$lib/functions/tags.js";
   import TagEditor from "$lib/components/TagEditor.svelte";
   import WatchView from "$lib/components/WatchView.svelte";
+  import DevicesPanel from "$lib/components/DevicesPanel.svelte";
+  import { deviceSession } from "$lib/vault/deviceSession.svelte.js";
   import { openPath } from "@tauri-apps/plugin-opener";
   import { forgetVideoPreview, requestVideoPreview } from "$lib/functions/videoPreview.js";
   import { join } from "@tauri-apps/api/path";
@@ -89,6 +91,7 @@
   // files already in the vault show and edit their saved tags directly.
   type AppView = 'upload' | 'watch';
   let appView = $state<AppView>('upload');
+  let showDevices = $state(false);
   let batchTags = $state<string[]>([]);
   let pendingTags = $state<{[path: string]: string[]}>({});
   let savedTags = $state<{[path: string]: string[]}>({});
@@ -1015,7 +1018,14 @@
       <button role="tab" aria-selected={appView === 'upload'} class:selected={appView === 'upload'} onclick={() => appView = 'upload'}>Upload</button>
       <button role="tab" aria-selected={appView === 'watch'} class:selected={appView === 'watch'} onclick={() => appView = 'watch'}>Watch</button>
     </div>
+    <button class="devices-button" onclick={() => showDevices = true} title="PCs paired with your vault">
+      {deviceSession.device?.name ?? 'This PC'} · Devices
+    </button>
   </div>
+
+  {#if showDevices}
+    <DevicesPanel onClose={() => showDevices = false} />
+  {/if}
 
   {#if appView === 'watch'}
     <WatchView {tagSuggestions} onTagsSaved={rememberTags} />
@@ -1299,65 +1309,6 @@
 </main>
 
 <style>
-  /* One font and a small palette: blue for the main action, neutral for the rest, red only
-     for deleting from the vault. */
-  :global(:root) {
-    --bg: #f3f4f6;
-    --surface: #ffffff;
-    --surface-muted: #f9fafb;
-    --border: #e5e7eb;
-    --border-strong: #d1d5db;
-    --text: #111827;
-    --text-muted: #6b7280;
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --primary-soft: #dbeafe;
-    --danger: #dc2626;
-    --success-bg: #dcfce7;
-    --success-text: #166534;
-    --warning-bg: #ffedd5;
-    --warning-text: #9a3412;
-    --danger-bg: #fee2e2;
-    --info-bg: #e0f2fe;
-    --info-text: #075985;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root) {
-      --bg: #18181b;
-      --surface: #232326;
-      --surface-muted: #1c1c1f;
-      --border: #34343a;
-      --border-strong: #44444c;
-      --text: #f4f4f5;
-      --text-muted: #a1a1aa;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --primary-soft: #1e3a5f;
-      --danger: #f87171;
-      --success-bg: #14321f;
-      --success-text: #86efac;
-      --warning-bg: #3b2414;
-      --warning-text: #fdba74;
-      --danger-bg: #3a1f1f;
-      --info-bg: #0c2a3d;
-      --info-text: #7dd3fc;
-    }
-  }
-
-  :global(html, body) {
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    font-size: 14px;
-  }
-
-  :global(button, input, select, textarea) {
-    font-family: inherit;
-  }
 
   .container {
     margin: 0 auto;
@@ -1415,6 +1366,20 @@
     background: var(--surface);
     color: var(--text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  .devices-button {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .devices-button:hover {
+    color: var(--text);
   }
 
   .hidden-view {

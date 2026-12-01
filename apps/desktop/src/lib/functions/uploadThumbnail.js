@@ -1,6 +1,6 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
-import { WRITE_API_KEY, buildApiUrl } from "../config/apiEnv.js";
+import { requestUploadTarget } from "./uploadFile.js";
 import { httpFetch } from "../config/httpClient.js";
 
 const MAX_DIMENSION = 320;
@@ -421,26 +421,11 @@ export async function uploadThumbnail(filePath, hex) {
     }
   }
 
-  const signResponse = await withTimeout(httpFetch(buildApiUrl("/uploads/sign"), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": WRITE_API_KEY
-    },
-    body: JSON.stringify({
-      path: "thumbnails",
-      id: hex,
-      ext: "jpeg",
-      sizeBytes: thumbBytes.byteLength,
-      contentType: "image/jpeg"
-    })
-  }), NETWORK_TIMEOUT_MS, 'Thumbnail sign request');
-
-  if (!signResponse.ok) {
-    throw new Error(`Failed to request thumbnail upload URL: ${signResponse.status}`);
-  }
-
-  const uploadTarget = await signResponse.json();
+  const uploadTarget = await withTimeout(
+    requestUploadTarget("thumbnails", hex, "jpeg", thumbBytes.byteLength, "image/jpeg"),
+    NETWORK_TIMEOUT_MS,
+    'Thumbnail sign request'
+  );
 
   const res = await withTimeout(httpFetch(uploadTarget.uploadUrl, {
     method: 'PUT',
@@ -450,6 +435,7 @@ export async function uploadThumbnail(filePath, hex) {
 
   if (!res.ok) {
     throw new Error(`S3 thumbnail upload via presigned URL failed with status ${res.status}`);
-  }
+  }
+
   return hex;
 }

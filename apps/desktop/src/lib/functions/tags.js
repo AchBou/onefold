@@ -1,7 +1,7 @@
-import { buildApiUrl, WRITE_API_KEY } from "../config/apiEnv.js";
-import { httpFetch } from "../config/httpClient.js";
+import { buildApiUrl } from "../config/apiEnv.js";
+import { vaultRequest } from "../vault/vaultApi.js";
 
-// Same rules as the backend (backend/src/lib/tags.mjs): lowercase, single
+// Same rules as the backend (backend/src/items/tags.mjs): lowercase, single
 // spaces, letters in any language, digits, spaces, "-" and "_", at most 32 characters.
 const TAG_RE = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
 export const MAX_TAG_LENGTH = 32;
@@ -40,14 +40,8 @@ export function parseTagInput(text) {
  */
 
 /** @returns {Promise<TagSummary>} every tag in use with its item count */
-export async function fetchTagSummary() {
-  const response = await httpFetch(buildApiUrl("/desktop/tags"), {
-    headers: { "x-api-key": WRITE_API_KEY }
-  });
-  if (!response.ok) {
-    throw new Error(`Loading tags failed with status ${response.status}`);
-  }
-  return response.json();
+export function fetchTagSummary() {
+  return vaultRequest(buildApiUrl("/desktop/tags"));
 }
 
 /** @type {Map<string, Promise<unknown>>} */
@@ -76,21 +70,8 @@ export function updateItemTags(id, change) {
  * @returns {Promise<string[]>}
  */
 async function sendTagChange(id, change) {
-  const response = await httpFetch(buildApiUrl(`/assets/${id}/tags`), {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", "x-api-key": WRITE_API_KEY },
-    body: JSON.stringify(change)
-  });
-  if (!response.ok) {
-    let detail = "";
-    try {
-      detail = (await response.json())?.message || "";
-    } catch {
-      // keep the status code only
-    }
-    throw new Error(detail || `Saving tags failed with status ${response.status}`);
-  }
-  return (await response.json()).tags;
+  const answer = await vaultRequest(buildApiUrl(`/assets/${id}/tags`), { method: "PATCH", body: change });
+  return answer.tags;
 }
 
 /**
@@ -103,17 +84,11 @@ async function sendTagChange(id, change) {
  * @param {{ cursor?: string | null, tags?: string[], untagged?: boolean, limit?: number }} options
  * @returns {Promise<WatchPage>}
  */
-export async function fetchWatchPage({ cursor = null, tags = [], untagged = false, limit = 36 } = {}) {
+export function fetchWatchPage({ cursor = null, tags = [], untagged = false, limit = 36 } = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
   if (untagged) params.set("untagged", "1");
   else if (tags.length > 0) params.set("tags", tags.join(","));
 
-  const response = await httpFetch(buildApiUrl(`/desktop/browse/random?${params}`), {
-    headers: { "x-api-key": WRITE_API_KEY }
-  });
-  if (!response.ok) {
-    throw new Error(`Loading the feed failed with status ${response.status}`);
-  }
-  return response.json();
+  return vaultRequest(buildApiUrl(`/desktop/browse/random?${params}`));
 }

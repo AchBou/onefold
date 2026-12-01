@@ -1,5 +1,6 @@
 import { readFile } from '@tauri-apps/plugin-fs';
-import { API_BASE_URL, WRITE_API_KEY, buildApiUrl } from "../config/apiEnv.js";
+import { buildApiUrl } from "../config/apiEnv.js";
+import { vaultRequest } from "../vault/vaultApi.js";
 import { computeFileHash } from "./computeFileHash.js";
 import { httpFetch } from "../config/httpClient.js";
 
@@ -22,34 +23,19 @@ const MIME_BY_EXT = {
  */
 
 /**
- * @param {string} path
+ * Asks the vault for a signed URL to upload one file straight to S3.
+ * @param {"files" | "thumbnails"} path  "files" for the original, "thumbnails" for its thumbnail
  * @param {string} id
  * @param {string} ext
  * @param {number} sizeBytes
  * @param {string} contentType
  * @returns {Promise<UploadTarget>}
  */
-async function requestUploadTarget(path, id, ext, sizeBytes, contentType) {
-    const response = await httpFetch(buildApiUrl("/uploads/sign"), {
+export function requestUploadTarget(path, id, ext, sizeBytes, contentType) {
+    return vaultRequest(buildApiUrl("/uploads/sign"), {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "x-api-key": WRITE_API_KEY
-        },
-        body: JSON.stringify({
-            path,
-            id,
-            ext,
-            sizeBytes,
-            contentType
-        })
+        body: { path, id, ext, sizeBytes, contentType }
     });
-
-    if (!response.ok) {
-        throw new Error(`Failed to request upload URL: ${response.status}`);
-    }
-
-    return response.json();
 }
 
 /**
@@ -60,22 +46,10 @@ async function requestUploadTarget(path, id, ext, sizeBytes, contentType) {
  * @returns {Promise<void>}
  */
 export async function registerUploadedFile(id, ext, tags = []) {
-    const response = await httpFetch(API_BASE_URL, {
+    await vaultRequest(buildApiUrl(), {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "x-api-key": WRITE_API_KEY
-        },
-        body: JSON.stringify({
-            id,
-            ext,
-            ...(tags.length > 0 ? { tags } : {})
-        })
+        body: { id, ext, ...(tags.length > 0 ? { tags } : {}) }
     });
-
-    if (!response.ok) {
-        throw new Error(`Failed to register uploaded file: ${response.status}`);
-    }
 }
 
 /**
@@ -109,7 +83,8 @@ export async function uploadFile(filePath, knownHash, { registerMetadata = true 
 
     if (!res.ok) {
         throw new Error(`S3 upload via presigned URL failed with status ${res.status}`);
-    }
+    }
+
     
     if (registerMetadata) {
         await registerUploadedFile(hex, fileExtension);

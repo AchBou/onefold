@@ -19,13 +19,11 @@ Originals and thumbnails are content-hash based. The uploader computes the SHA-2
 Copy `.env.example` to `.env` and provide:
 
 - `VITE_API_BASE_URL`
-- `VITE_WRITE_API_KEY`
 
 Current `.env` shape:
 
 ```env
 VITE_API_BASE_URL=https://your-api-id.execute-api.your-region.amazonaws.com/api
-VITE_WRITE_API_KEY=replace-with-write-api-key
 ```
 
 The desktop app no longer needs direct AWS credentials for S3 or DynamoDB access.

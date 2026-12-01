@@ -1,7 +1,10 @@
-import { buildApiUrl, WRITE_API_KEY } from "../config/apiEnv.js";
-import { httpFetch } from "../config/httpClient.js";
+import { buildApiUrl } from "../config/apiEnv.js";
+import { vaultRequest } from "../vault/vaultApi.js";
 
 /**
+ * What the vault holds for one file (GET /api/assets/{id}/integrity).
+ * uploadSafety.js turns this answer into "safe to remove from this PC" or not.
+ *
  * @typedef {{
  *   id: string,
  *   metadataExists: boolean,
@@ -14,6 +17,8 @@ import { httpFetch } from "../config/httpClient.js";
  */
 
 /**
+ * Asks the vault what it holds for a file hash. Returns null when the check fails, so
+ * callers treat the file as "unknown" and never as safely stored.
  * @param {string} hex
  * @returns {Promise<AssetIntegrity | null>}
  */
@@ -21,15 +26,7 @@ export async function checkAssetIntegrityByHex(hex) {
   if (!hex) return null;
 
   try {
-    const response = await httpFetch(buildApiUrl(`/assets/${hex}/integrity`), {
-      headers: {
-        "x-api-key": WRITE_API_KEY
-      }
-    });
-    if (!response.ok) {
-      throw new Error(`Integrity request failed with status ${response.status}`);
-    }
-    return response.json();
+    return await vaultRequest(buildApiUrl(`/assets/${hex}/integrity`));
   } catch (error) {
     console.warn("Integrity check failed", error);
     return null;
