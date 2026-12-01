@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Onefold</string>
+    <string name="title_activity_main">Onefold</string>
+    <string name="package_name">dev.onefold.mobile</string>
+    <string name="custom_url_scheme">dev.onefold.mobile</string>
+</resources>

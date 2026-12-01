@@ -1,0 +1,892 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: >-
+  onefold
+Transform:
+- AWS::Serverless-2016-10-31
+
+Parameters:
+  LookupTableName:
+    Type: String
+    Description: Name of the DynamoDB table managed by this stack
+    Default: onefold-items
+  FrontendBucketName:
+    Type: String
+    Description: Name of the frontend S3 bucket used as the protected CloudFront origin
+    Default: your-frontend-bucket-name
+  BucketName:
+    Type: String
+    Description: Existing S3 bucket used for full images and thumbnails
+    Default: your-upload-bucket-name
+  BucketRegion:
+    Type: String
+    Description: AWS region of the existing S3 bucket used for uploads
+    Default: us-west-2
+  AppSecretsSecretArn:
+    Type: String
+    Description: Secrets Manager secret ARN containing writeApiKey, readAccessCode, readOriginSecret, and mobileReadTokenSecret JSON fields
+    NoEcho: true
+  MobileReadTokenTtlSeconds:
+    Type: Number
+    Description: Number of seconds a mobile read session token remains valid
+    Default: 3600
+  MobileSignedUrlTtlSeconds:
+    Type: Number
+    Description: Number of seconds signed media URLs returned to the mobile app remain valid
+    Default: 900
+  CloudFrontPublicKeyParameterName:
+    Type: String
+    Description: SSM parameter name containing the PEM encoded RSA public key paired with the private key in Secrets Manager
+  CloudFrontPrivateKeySecretArn:
+    Type: String
+    Description: Secrets Manager secret ARN containing the RSA private key PEM used to sign CloudFront cookies
+    NoEcho: true
+  ProtectedReadAlias:
+    Type: String
+    Description: Custom hostname served by the protected CloudFront distribution
+    Default: vault.example.com
+  ProtectedReadAcmCertificateArn:
+    Type: String
+    Description: ACM certificate ARN in us-east-1 for the protected CloudFront hostname
+    Default: arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
+  AccessCookieTtlSeconds:
+    Type: Number
+    Description: Number of seconds a successful access-code session remains valid
+    Default: 3600
+  CloudFrontCookieResource:
+    Type: String
+    Description: CloudFront signed-cookie resource scope. Use https://*/* for first deploy, then restrict to your protected domain if desired.
+    Default: https://vault.example.com/*
+  AllowedCorsOrigins:
+    Type: String
+    Description: Comma-separated list of allowed CORS origins
+    Default: http://localhost:5173,http://localhost:1420
+  LoginGlobalFailuresPerHour:
+    Type: Number
+    Description: Wrong access codes per hour (from anyone) before every login pauses for an hour
+    Default: 20
+    MinValue: 1
+
+Resources:
+  # Data store for image metadata and randomized browse.
+  LookupTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref LookupTableName
+      BillingMode: PAY_PER_REQUEST
+      # Files leave the phone and PC after upload, so this table (items and tags) is the
+      # only record: restorable to any second of the last 35 days, and not deletable by
+      # accident. Both cost almost nothing at this size.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      DeletionProtectionEnabled: true
+      # Items deleted from the vault carry expiresAt (30 days later, matching the bucket's
+      # rule for old file versions); DynamoDB then removes the row on its own.
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      AttributeDefinitions:
+      - AttributeName: id
+        AttributeType: S
+      - AttributeName: status
+        AttributeType: S
+      - AttributeName: randomKey
+        AttributeType: N
+      KeySchema:
+      - AttributeName: id
+        KeyType: HASH
+      GlobalSecondaryIndexes:
+      - IndexName: RandomImageIndex
+        KeySchema:
+        - AttributeName: status
+          KeyType: HASH
+        - AttributeName: randomKey
+          KeyType: RANGE
+        Projection:
+          ProjectionType: ALL
+
+  # Failed-login counters and lockouts for the access-code endpoints. Rows expire via TTL.
+  LoginAttemptsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-login-attempts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: pk
+        AttributeType: S
+      KeySchema:
+      - AttributeName: pk
+        KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  ProtectedReadStaticCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-static
+        DefaultTTL: 86400
+        MaxTTL: 31536000
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+
+  ProtectedReadApiCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-api
+        DefaultTTL: 0
+        MaxTTL: 1
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: whitelist
+            Headers:
+              - Origin
+              - Access-Control-Request-Headers
+              - Access-Control-Request-Method
+              - Content-Type
+              - x-api-key
+          QueryStringsConfig:
+            QueryStringBehavior: all
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+
+  ProtectedReadApiOriginRequestPolicy:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-api
+        CookiesConfig:
+          CookieBehavior: none
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers:
+            - Origin
+            - Access-Control-Request-Headers
+            - Access-Control-Request-Method
+            - Content-Type
+            - x-api-key
+        QueryStringsConfig:
+          QueryStringBehavior: all
+
+  ProtectedReadAuthCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-auth
+        DefaultTTL: 0
+        MaxTTL: 1
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: whitelist
+            Cookies:
+              - CloudFront-Policy
+              - CloudFront-Signature
+              - CloudFront-Key-Pair-Id
+          HeadersConfig:
+            HeaderBehavior: whitelist
+            Headers:
+              - Origin
+              - Access-Control-Request-Headers
+              - Access-Control-Request-Method
+              - Content-Type
+          QueryStringsConfig:
+            QueryStringBehavior: all
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+
+  # Edge resources that protect the static frontend, API, and media with signed cookies.
+  ProtectedReadPublicKey:
+    Type: AWS::CloudFront::PublicKey
+    Properties:
+      PublicKeyConfig:
+        CallerReference: !Sub ${AWS::StackName}-protected-read-key
+        Comment: Public key used by CloudFront to verify Onefold access cookies
+        EncodedKey: !Sub '{{resolve:ssm:${CloudFrontPublicKeyParameterName}}}'
+        Name: !Sub ${AWS::StackName}-protected-read-key
+
+  ProtectedReadKeyGroup:
+    Type: AWS::CloudFront::KeyGroup
+    Properties:
+      KeyGroupConfig:
+        Comment: Key group trusted by the Onefold protected read distribution
+        Items:
+          - !Ref ProtectedReadPublicKey
+        Name: !Sub ${AWS::StackName}-protected-read-key-group
+
+  ProtectedReadFrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-frontend
+        Description: Origin access control for the protected frontend bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  ProtectedReadMediaOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-protected-read-media
+        Description: Origin access control for protected media objects
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  ProtectedReadFrontendRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub ${AWS::StackName}-protected-read-frontend-rewrite
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rewrites access and SPA frontend routes for the protected frontend bucket
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri || '/';
+          var cookies = request.cookies || {};
+        
+          function hasSignedAccessCookies() {
+            return !!cookies['CloudFront-Policy']
+              && !!cookies['CloudFront-Signature']
+              && !!cookies['CloudFront-Key-Pair-Id'];
+          }
+        
+          if (uri === '/access' || uri === '/access/') {
+            request.uri = '/access.html';
+            return request;
+          }
+        
+          if (!hasSignedAccessCookies()) {
+            return {
+              statusCode: 302,
+              statusDescription: 'Found',
+              headers: {
+                location: {
+                  value: '/access?next=' + encodeURIComponent(uri)
+                },
+                'cache-control': {
+                  value: 'no-store'
+                }
+              }
+            };
+          }
+        
+          if (uri === '/' || uri === '') {
+            return request;
+          }
+        
+          if (uri.indexOf('.') === -1) {
+            request.uri = '/200.html';
+          }
+        
+          return request;
+        }
+  ProtectedReadSiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Aliases:
+          - !Ref ProtectedReadAlias
+        Comment: !Sub Protected static site, API, and media distribution for ${AWS::StackName}
+        Enabled: true
+        HttpVersion: http2
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: FrontendOrigin
+            DomainName: !Sub ${FrontendBucketName}.s3.${AWS::Region}.amazonaws.com
+            OriginAccessControlId: !GetAtt ProtectedReadFrontendOriginAccessControl.Id
+            S3OriginConfig: {}
+          - Id: ApiOrigin
+            DomainName: !Sub ${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+            OriginCustomHeaders:
+              - HeaderName: x-read-origin-secret
+                HeaderValue: !Sub '{{resolve:secretsmanager:${AppSecretsSecretArn}:SecretString:readOriginSecret}}'
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+          - Id: MediaOrigin
+            DomainName: !Sub ${BucketName}.s3.${BucketRegion}.amazonaws.com
+            OriginAccessControlId: !GetAtt ProtectedReadMediaOriginAccessControl.Id
+            S3OriginConfig: {}
+        DefaultCacheBehavior:
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+          Compress: true
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt ProtectedReadFrontendRewriteFunction.FunctionARN
+          TargetOriginId: FrontendOrigin
+          ViewerProtocolPolicy: redirect-to-https
+        CacheBehaviors:
+          - PathPattern: /_app/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /favicon*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /styles/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          # The site logo, shown on the access page before sign-in.
+          - PathPattern: /brand/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /access*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt ProtectedReadFrontendRewriteFunction.FunctionARN
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /auth/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - PATCH
+              - POST
+              - DELETE
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadAuthCachePolicy
+            Compress: true
+            OriginRequestPolicyId: !Ref ProtectedReadApiOriginRequestPolicy
+            TargetOriginId: ApiOrigin
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /api/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - PATCH
+              - POST
+              - DELETE
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadApiCachePolicy
+            Compress: true
+            OriginRequestPolicyId: !Ref ProtectedReadApiOriginRequestPolicy
+            TargetOriginId: ApiOrigin
+            TrustedKeyGroups:
+              - !Ref ProtectedReadKeyGroup
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /files/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: MediaOrigin
+            TrustedKeyGroups:
+              - !Ref ProtectedReadKeyGroup
+            ViewerProtocolPolicy: redirect-to-https
+          - PathPattern: /thumbnails/*
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
+            Compress: true
+            TargetOriginId: MediaOrigin
+            TrustedKeyGroups:
+              - !Ref ProtectedReadKeyGroup
+            ViewerProtocolPolicy: redirect-to-https
+        ViewerCertificate:
+          AcmCertificateArn: !Ref ProtectedReadAcmCertificateArn
+          MinimumProtocolVersion: TLSv1.2_2021
+          SslSupportMethod: sni-only
+
+  ProtectedReadFrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucketName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Id: PolicyForCloudFrontPrivateContent
+        Statement:
+          - Sid: AllowProtectedReadDistribution
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub arn:aws:s3:::${FrontendBucketName}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ProtectedReadSiteDistribution}
+
+  ProtectedReadMediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Id: PolicyForCloudFrontProtectedMedia
+        Statement:
+          - Sid: AllowProtectedReadMediaDistribution
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource:
+              - !Sub arn:aws:s3:::${BucketName}/files/*
+              - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ProtectedReadSiteDistribution}
+
+  # Three functions, each dispatching its routes by HTTP API route key (src/lib/router.mjs).
+  # Every route listed under a function's Events must also be in its src/functions/*.mjs table.
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    # Bundled with esbuild: one minified file per function with only the code it uses,
+    # so packages stay small and a function only redeploys when its own code changes.
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/auth.mjs
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2023
+        Minify: true
+        Sourcemap: false
+        # Some bundled CommonJS code calls require(); give ESM output a real one.
+        Banner:
+          - js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+    Properties:
+      Handler: auth.handler
+      Description: Passphrase logins for the web (signed cookies) and mobile (bearer token).
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - secretsmanager:GetSecretValue
+          Resource:
+          - !Ref CloudFrontPrivateKeySecretArn
+          - !Sub '${AppSecretsSecretArn}*'
+      - DynamoDBCrudPolicy:
+          TableName: !Ref LoginAttemptsTable
+      Environment:
+        Variables:
+          LOGIN_ATTEMPTS_TABLE: !Ref LoginAttemptsTable
+          LOGIN_GLOBAL_FAILURES_PER_HOUR: !Ref LoginGlobalFailuresPerHour
+          CLOUDFRONT_PRIVATE_KEY_SECRET_ARN: !Ref CloudFrontPrivateKeySecretArn
+          CLOUDFRONT_KEY_PAIR_ID: !Ref ProtectedReadPublicKey
+          CLOUDFRONT_COOKIE_RESOURCE: !Ref CloudFrontCookieResource
+          ACCESS_COOKIE_TTL_SECONDS: !Ref AccessCookieTtlSeconds
+          MOBILE_READ_TOKEN_TTL_SECONDS: !Ref MobileReadTokenTtlSeconds
+          CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
+      Events:
+        SessionGet:
+          Type: HttpApi
+          Properties:
+            Path: /auth/session
+            Method: GET
+        SessionPost:
+          Type: HttpApi
+          Properties:
+            Path: /auth/session
+            Method: POST
+        SessionOptions:
+          Type: HttpApi
+          Properties:
+            Path: /auth/session
+            Method: OPTIONS
+        MobileSessionPost:
+          Type: HttpApi
+          Properties:
+            Path: /auth/mobile/session
+            Method: POST
+        MobileSessionOptions:
+          Type: HttpApi
+          Properties:
+            Path: /auth/mobile/session
+            Method: OPTIONS
+
+  ReadFunction:
+    Type: AWS::Serverless::Function
+    # Bundled with esbuild: one minified file per function with only the code it uses,
+    # so packages stay small and a function only redeploys when its own code changes.
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/read.mjs
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2023
+        Minify: true
+        Sourcemap: false
+        # Some bundled CommonJS code calls require(); give ESM output a real one.
+        Banner:
+          - js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+    Properties:
+      Handler: read.handler
+      Description: Gallery reads for the web (CloudFront origin secret) and mobile (bearer token, presigned media URLs).
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - secretsmanager:GetSecretValue
+          Resource: !Sub '${AppSecretsSecretArn}*'
+      - DynamoDBReadPolicy:
+          TableName: !Ref LookupTable
+      # Mobile responses carry presigned GET URLs, which are signed with this role.
+      - Statement:
+        - Effect: Allow
+          Action:
+          - s3:GetObject
+          Resource:
+          - !Sub arn:aws:s3:::${BucketName}/files/*
+          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+      Environment:
+        Variables:
+          LOOKUP_TABLE: !Ref LookupTable
+          BUCKET_NAME: !Ref BucketName
+          BUCKET_REGION: !Ref BucketRegion
+          MOBILE_READ_TOKEN_TTL_SECONDS: !Ref MobileReadTokenTtlSeconds
+          MOBILE_SIGNED_URL_TTL_SECONDS: !Ref MobileSignedUrlTtlSeconds
+          CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
+      Events:
+        GetById:
+          Type: HttpApi
+          Properties:
+            Path: /api/{id}
+            Method: GET
+        RandomImage:
+          Type: HttpApi
+          Properties:
+            Path: /api/get-random-image
+            Method: GET
+        RandomBrowse:
+          Type: HttpApi
+          Properties:
+            Path: /api/browse/random
+            Method: GET
+        MobileGetById:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/{id}
+            Method: GET
+        MobileGetByIdOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/{id}
+            Method: OPTIONS
+        MobileRandomBrowse:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/browse/random
+            Method: GET
+        MobileRandomBrowseOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/browse/random
+            Method: OPTIONS
+        WebTags:
+          Type: HttpApi
+          Properties:
+            Path: /api/tags
+            Method: GET
+        MobileTags:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/tags
+            Method: GET
+        MobileTagsOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/mobile/tags
+            Method: OPTIONS
+        DesktopRandomBrowse:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/browse/random
+            Method: GET
+        DesktopRandomBrowseOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/browse/random
+            Method: OPTIONS
+        DesktopTags:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/tags
+            Method: GET
+        DesktopTagsOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/tags
+            Method: OPTIONS
+
+  WriteFunction:
+    Type: AWS::Serverless::Function
+    # Bundled with esbuild: one minified file per function with only the code it uses,
+    # so packages stay small and a function only redeploys when its own code changes.
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/write.mjs
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2023
+        Minify: true
+        Sourcemap: false
+        # Some bundled CommonJS code calls require(); give ESM output a real one.
+        Banner:
+          - js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+    Properties:
+      Handler: write.handler
+      Timeout: 15
+      Description: Uploads and repair (desktop write key or mobile session; delete is write key only).
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - secretsmanager:GetSecretValue
+          Resource: !Sub '${AppSecretsSecretArn}*'
+      - DynamoDBCrudPolicy:
+          TableName: !Ref LookupTable
+      # PutObject signs upload URLs; GetObject + ListBucket let HEAD tell a missing file (404) from a denied one.
+      - Statement:
+        - Effect: Allow
+          Action:
+          - s3:GetObject
+          - s3:PutObject
+          Resource:
+          - !Sub arn:aws:s3:::${BucketName}/files/*
+          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+      # Delete from the vault: DeleteObject leaves a restorable version behind a delete marker
+      # (the bucket is versioned); restore removes the marker (DeleteObjectVersion) and the
+      # Deleted view previews the old thumbnail version (GetObjectVersion).
+      - Statement:
+        - Effect: Allow
+          Action:
+          - s3:DeleteObject
+          - s3:DeleteObjectVersion
+          - s3:GetObjectVersion
+          Resource:
+          - !Sub arn:aws:s3:::${BucketName}/files/*
+          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+      - Statement:
+        - Effect: Allow
+          Action:
+          - s3:ListBucket
+          - s3:ListBucketVersions
+          Resource: !Sub arn:aws:s3:::${BucketName}
+      Environment:
+        Variables:
+          LOOKUP_TABLE: !Ref LookupTable
+          BUCKET_NAME: !Ref BucketName
+          BUCKET_REGION: !Ref BucketRegion
+          CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
+      Events:
+        RegisterItem:
+          Type: HttpApi
+          Properties:
+            Path: /api
+            Method: POST
+        RegisterItemOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api
+            Method: OPTIONS
+        SignUpload:
+          Type: HttpApi
+          Properties:
+            Path: /api/uploads/sign
+            Method: POST
+        SignUploadOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/uploads/sign
+            Method: OPTIONS
+        AssetIntegrity:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/integrity
+            Method: GET
+        AssetIntegrityOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/integrity
+            Method: OPTIONS
+        UpdateTags:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/tags
+            Method: PATCH
+        UpdateTagsOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/tags
+            Method: OPTIONS
+        DeleteAsset:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}
+            Method: DELETE
+        DeleteAssetOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}
+            Method: OPTIONS
+        RestoreAsset:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/restore
+            Method: POST
+        RestoreAssetOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/assets/{id}/restore
+            Method: OPTIONS
+        ListDeletedAssets:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/deleted
+            Method: GET
+        ListDeletedAssetsOptions:
+          Type: HttpApi
+          Properties:
+            Path: /api/desktop/deleted
+            Method: OPTIONS
+
+Outputs:
+  LookupTableName:
+    Description: DynamoDB table name used for image metadata
+    Value: !Ref LookupTable
+  LoginAttemptsTableName:
+    Description: DynamoDB table holding failed-login counters (used by npm run unlock-logins)
+    Value: !Ref LoginAttemptsTable
+  RandomImageIndexName:
+    Description: DynamoDB GSI for random active image queries
+    Value: RandomImageIndex
+  WebEndpoint:
+    Description: HTTP API default endpoint URL with /api base path
+    Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/
+  ProtectedReadDistributionId:
+    Description: CloudFront distribution ID for the protected static site, API, and media entrypoint
+    Value: !Ref ProtectedReadSiteDistribution
+  ProtectedReadBaseUrl:
+    Description: Base URL for the protected static frontend and media paths
+    Value: !Sub https://${ProtectedReadAlias}
+  ProtectedReadApiBaseUrl:
+    Description: Base URL the web vault should use for read API requests
+    Value: !Sub https://${ProtectedReadAlias}/api
+  ProtectedReadMediaBaseUrl:
+    Description: Base URL the web vault should use for image and thumbnail requests
+    Value: !Sub https://${ProtectedReadAlias}
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    # arm64 is ~20% cheaper per ms; dependencies are pure JS. 512 MB also buys more CPU,
+    # which shortens cold starts and the scrypt passphrase check.
+    Architectures:
+      - arm64
+    MemorySize: 512
+    # HTTP APIs stop waiting after 30 s, so longer Lambda timeouts never helped.
+    Timeout: 10
+    Environment:
+      Variables:
+        APP_SECRETS_SECRET_ARN: !Ref AppSecretsSecretArn
+    LoggingConfig:
+      LogFormat: JSON

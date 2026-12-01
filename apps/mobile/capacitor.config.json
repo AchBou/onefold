@@ -1,0 +1,10 @@
+{
+  "appId": "dev.onefold.mobile",
+  "appName": "Onefold",
+  "webDir": "build",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
