@@ -70,9 +70,8 @@ sam deploy --guided
 ## Current Runtime Contracts
 
 - DynamoDB items use `id` as the content hash. `id` is the only canonical identifier in current frontend and backend contracts.
-- The SAM stack now owns the DynamoDB metadata table. The table uses `id` as the primary key and defines `RandomImageIndex` on `status` + `randomKey`.
-- Original files are expected at CloudFront path `files/<hash>.<ext>`.
-- Thumbnails are expected at CloudFront path `thumbnails/thumbnail-<hash>.jpeg`.
+- Everything belongs to an owner (`backend/src/config/owners.mjs`; one default owner, `owner`, for now). The SAM stack owns the DynamoDB items table: key `ownerId` (partition) + `id` (sort, the content hash), and `OwnerStatusIndex` on `ownerId` + `status` for browse and the Deleted view. Every caller carries an `ownerId` and every read or write passes it.
+- Original files live at S3/CloudFront path `u/<ownerId>/files/<hash>.<ext>`, thumbnails at `u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg`. Only `backend/src/items/storage.mjs` builds these keys: the website gets `fileKey`/`thumbnailKey` in API answers (falling back to the old `files/` layout for answers without them), and the apps get signed URLs. API answers never include `ownerId`.
 - The frontend defaults to same-origin `/api` and `/` for API and media paths. `PUBLIC_API_BASE_URL` and `PUBLIC_CLOUDFRONT_BASE_URL` are optional overrides for non-standard deployments.
 - The serverless app requires `LOOKUP_TABLE`, `BUCKET_NAME`, `BUCKET_REGION`, and `CORS_ALLOWED_ORIGINS` from runtime env or SAM parameters. Secrets (origin secret, mobile token secret, passphrase hash) are read at runtime from the Secrets Manager secret in `APP_SECRETS_SECRET_ARN` via `src/lib/app-secrets.mjs`; do not reintroduce `{{resolve:secretsmanager}}` env vars on Lambdas.
 - The mobile app requires only `apiBaseUrl` in `mobile.private.json`. It holds no API key: browse and upload both use the bearer session from the passphrase login, and the upload queue pauses while the vault is locked.
@@ -108,10 +107,10 @@ Do not commit real AWS credentials, local `.env` files, generated SAM build fold
 - The mobile app upload queue should stay explicit and understandable. Prefer clear per-file status and recovery actions over dense instructional copy.
 - Rules deciding when a file may leave a device live in pure, tested modules: desktop `src/lib/functions/uploadSafety.js` (what an integrity answer means, which files may go to the Recycle Bin) and phone `src/lib/mobile/uploadFlowCore.js` (upload flow) plus `isDeletableFromPhone` in `uploadDisplay.js`. Change them there and keep the tests passing.
 - Keep desktop uploads hash-based. Duplicate detection depends on the uploaded DynamoDB `id` matching the SHA-256 content hash.
-- New metadata writes should preserve `status` and `randomKey` so random-image and randomized-browse queries stay indexable.
+- New metadata writes must set `ownerId` and `status` (the `OwnerStatusIndex` keys) so browse, random and the Deleted view find them; `randomKey` is still written for older readers.
 - Use Tauri commands for large local-file work when available. `compute_sha256_streaming` exists for memory-safe hashing.
 - Keep WebM thumbnail generation native when possible. `generate_video_thumbnail` uses the locally ensured ffmpeg binary and should remain the primary video path; browser/canvas generation is only a fallback.
-- Be careful changing S3 object key formats. Frontend, desktop uploader, and serverless handlers all assume the current `files/` and `thumbnails/` layout.
+- Be careful changing S3 object key formats. Change them only in `backend/src/items/storage.mjs`, and keep the IAM resources (`u/*`) and the CloudFront `/u/*` behavior in `template.yaml` in step.
 - Keep SAM handlers compatible with HTTP API v2 events. Existing handlers read the method from either `event.httpMethod` or `event.requestContext.http.method`.
 - The backend runs three Lambdas (`AuthFunction`, `ReadFunction`, `WriteFunction`) that route by `event.routeKey`. A new route needs an `HttpApi` event in `template.yaml` and an entry in the matching `src/functions/*.mjs` route table; a unit test checks they match. Do not add per-route Lambdas back.
 - Backend layout: `src/http/` (request helpers, responses, router, `defineRoute`), `src/auth/` (caller strategies, the `Access` table, passphrase login), `src/devices/` (device tokens and repository), `src/items/` (items repository, storage keys, tags, browse, deletion), `src/handlers/` (one route's logic each), `src/functions/` (route tables). Write handlers with `defineRoute({ name, method, access, handle })` and pick access from `Access`; keep DynamoDB calls in the repositories.

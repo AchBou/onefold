@@ -91,8 +91,8 @@ The baseline bucket policy in `docs/aws/upload-bucket-policy-baseline.json` deni
 The stack defines three Lambda roles (see `template.yaml`):
 
 - `AuthFunction`: reads the app secret and the CloudFront private key; read/write on the login-attempts table.
-- `ReadFunction`: reads the app secret and the metadata table; `s3:GetObject` on `files/*` and `thumbnails/*` to presign mobile media URLs.
-- `WriteFunction`: reads the app secret; read/write on the metadata table (register and delete); `s3:PutObject` and `s3:GetObject` on `files/*` and `thumbnails/*`, plus `s3:ListBucket` so a missing object reads as 404.
+- `ReadFunction`: reads the app secret and the metadata table; `s3:GetObject` on `u/*` to presign app media URLs.
+- `WriteFunction`: reads the app secret; read/write on the metadata table (register and delete); `s3:PutObject` and `s3:GetObject` on `u/*`, plus `s3:ListBucket` so a missing object reads as 404.
 
 For reference, signing uploads alone needs only:
 
@@ -106,8 +106,7 @@ For reference, signing uploads alone needs only:
         "s3:PutObject"
       ],
       "Resource": [
-        "arn:aws:s3:::your-upload-bucket-name/files/*",
-        "arn:aws:s3:::your-upload-bucket-name/thumbnails/*"
+        "arn:aws:s3:::your-upload-bucket-name/u/*"
       ]
     }
   ]
@@ -121,5 +120,6 @@ Bucket-side checklist:
 - Keep direct public writes disabled; clients upload only through backend-issued presigned URLs.
 - Keep direct public reads disabled unless intentionally serving outside CloudFront.
 - Keep upload CORS limited to known browser origins and `content-type`.
-- Keep Lambda S3 access limited to `files/*` and `thumbnails/*`.
+- Keep Lambda S3 access limited to the owner folders, `u/*`. Owner ids are checked (`requireOwnerId`) before they go into any key, so a bad value cannot build a path outside its folder.
+- Device lists and device removal only reach the caller's own owner.
 - Preserve CloudFront read access through the existing distribution policy mechanism.

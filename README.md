@@ -21,9 +21,9 @@ Onefold is a hash-based media library with three clients and one shared backend:
 The current implementation is centered on SHA-256 content hashes:
 
 - DynamoDB metadata uses `id` as the canonical identifier.
-- Original media lives at `files/<hash>.<ext>`.
-- JPEG thumbnails live at `thumbnails/thumbnail-<hash>.jpeg`.
-- Random discovery is backed by a DynamoDB `RandomImageIndex` on `status` and `randomKey`.
+- Everything belongs to an owner, so a vault can hold several people later without moving data. Today there is one default owner.
+- Original media lives at `u/<ownerId>/files/<hash>.<ext>`, JPEG thumbnails at `u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg`.
+- Items are keyed by `ownerId` + `id`; browse reads a DynamoDB `OwnerStatusIndex` on `ownerId` + `status`.
 - Upload clients never use AWS credentials directly; they request backend-issued presigned S3 URLs.
 
 Implemented user-facing flows:

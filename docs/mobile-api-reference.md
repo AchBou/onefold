@@ -56,7 +56,7 @@ One page of a per-session shuffle. Query: `limit` (1 to 48, default 24) and `cur
       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "ext": "jpg",
       "fileUrl": "https://<bucket>.s3.<region>.amazonaws.com/files/...?X-Amz-...",
-      "thumbnailUrl": "https://<bucket>.s3.<region>.amazonaws.com/thumbnails/...?X-Amz-..."
+      "thumbnailUrl": "https://<bucket>.s3.<region>.amazonaws.com/u/owner/thumbnails/...?X-Amz-..."
     }
   ],
   "seed": "3f9c1a07b2e4d815",

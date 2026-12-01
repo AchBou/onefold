@@ -7,7 +7,7 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
 1. **Fork and rename** (done): fresh repository, `apps/` + `backend/` layout, new name, icons and wording.
 2. **Security groundwork**
    - [x] Per-device tokens from pairing a device with the vault, replacing the shared desktop key (desktop pairs on first launch; Devices panel lists and removes PCs)
-   - [ ] User-scoped keys (`<userId>#<hash>` in DynamoDB, `u/<userId>/...` in S3) with a single default user, so several users can come later without a migration
+   - [x] Owner-scoped keys: items keyed by `ownerId` + `id`, files under `u/<ownerId>/`, every caller carries its owner; one default owner for now
    - [ ] Review the passphrase and lockout model for self-hosters (per-IP limits, not only global)
 3. **Self-host release**
    - [ ] One-command deploy (SAM parameters with defaults, bucket created by the stack, secret bootstrap script)
@@ -34,8 +34,8 @@ Architecture and data contract:
 - [x] Consolidated the active backend into `backend/`
 - [x] Consolidated active private clients into `apps/mobile/` and `apps/desktop/`
 - [x] Standardized on SHA-256 `id` as the canonical media identifier
-- [x] Standardized original object keys as `files/<hash>.<ext>`
-- [x] Standardized thumbnail object keys as `thumbnails/thumbnail-<hash>.jpeg`
+- [x] Original object keys `u/<ownerId>/files/<hash>.<ext>`
+- [x] Thumbnail object keys `u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg`
 - [x] Moved client and backend configuration to explicit env or private config files
 
 Frontend:
@@ -74,7 +74,7 @@ Mobile app:
 Backend:
 
 - [x] SAM-managed DynamoDB metadata table
-- [x] `RandomImageIndex` on `status` and `randomKey`
+- [x] `OwnerStatusIndex` on `ownerId` and `status`
 - [x] Passphrase-protected read endpoints for single item, random item, and randomized browse (web cookies, mobile session)
 - [x] Write endpoints accept a paired device token or a mobile session; uploads are checksum-verified by S3
 - [x] Three routed Lambdas (auth, read, write) with secrets read at runtime

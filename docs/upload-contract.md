@@ -7,7 +7,7 @@ This contract applies to desktop and mobile upload clients. Clients never write 
 Original uploads use the SHA-256 content hash as `id` and are stored at:
 
 ```text
-files/<hash>.<ext>
+u/<ownerId>/files/<hash>.<ext>
 ```
 
 Supported original extensions and MIME types:
@@ -30,7 +30,7 @@ Maximum original size: `104857600` bytes.
 Thumbnail uploads are always JPEG and are stored at:
 
 ```text
-thumbnails/thumbnail-<hash>.jpeg
+u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg
 ```
 
 Thumbnail sign requests must use:
@@ -83,7 +83,7 @@ Successful response:
 ```json
 {
   "uploadUrl": "https://...",
-  "key": "files/<hash>.png",
+  "key": "u/owner/files/<hash>.png",
   "headers": {
     "Content-Type": "image/png"
   }
@@ -104,4 +104,4 @@ Clients must upload the same bytes counted in `sizeBytes`; browser-style HTTP st
 7. `PUT` thumbnail bytes to `uploadUrl` with the returned headers.
 8. Register metadata with `POST /api` using `{ "id": "<hash>", "ext": "<original-ext>" }`.
 
-Keep the hash-based object keys unchanged. Duplicate detection, random browse, image rendering, and repair tooling all depend on the current `files/` and `thumbnails/` layout.
+Clients never build object keys: they upload to the signed URL and use the `key` the server returns only for display or logs. The server builds keys in `backend/src/items/storage.mjs`, inside the caller's owner folder. Duplicate detection still works per owner: the same file uploaded twice by one owner is one item.
