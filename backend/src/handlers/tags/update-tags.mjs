@@ -23,7 +23,7 @@ export const updateTagsHandler = defineRoute({
   method: 'PATCH',
   access: Access.DEVICE,
   failureMessage: 'Failed to update tags',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
@@ -36,7 +36,7 @@ export const updateTagsHandler = defineRoute({
       return badRequest(INVALID_TAGS_MESSAGE, event);
     }
 
-    const item = await getItemById(id);
+    const item = await getItemById(caller.ownerId, id);
     if (!item) {
       return notFound('Item not found', event);
     }
@@ -49,7 +49,7 @@ export const updateTagsHandler = defineRoute({
 
     if (!sameTags(tags, current)) {
       try {
-        await setItemTags(id, tags);
+        await setItemTags(caller.ownerId, id, tags);
       } catch (error) {
         // The item was deleted between our read and our write.
         if (error?.name === 'ConditionalCheckFailedException') {

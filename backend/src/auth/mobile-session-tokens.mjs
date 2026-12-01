@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { getAppSecret } from '../config/app-secrets.mjs';
 import { getMobileReadTokenTtlSeconds } from '../config/env.mjs';
+import { DEFAULT_OWNER_ID, isValidOwnerId } from '../config/owners.mjs';
 import { secureEquals } from './secure-compare.mjs';
 
 // Phone sessions.
@@ -9,7 +10,8 @@ import { secureEquals } from './secure-compare.mjs';
 //
 //     <payload>.<signature>
 //
-// - payload:   base64url JSON such as {"aud":"mobile-read","exp":1767225600}
+// - payload:   base64url JSON such as {"aud":"mobile-read","sub":"owner","exp":1767225600}
+//              (sub is the owner the session belongs to, see config/owners.mjs)
 // - signature: HMAC-SHA256 of the payload with the `mobileReadTokenSecret`
 //
 // The server keeps no list of sessions. A token is valid when its signature matches and it
@@ -26,10 +28,13 @@ async function sign(payload) {
   return crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 }
 
-/** Creates a new phone session token. Returns { token, expiresAt } (expiresAt in seconds). */
-export async function issueMobileReadToken() {
+/**
+ * Creates a new phone session token for an owner. Returns { token, expiresAt } (expiresAt in
+ * seconds).
+ */
+export async function issueMobileReadToken(ownerId = DEFAULT_OWNER_ID) {
   const expiresAt = nowInSeconds() + getMobileReadTokenTtlSeconds();
-  const payload = Buffer.from(JSON.stringify({ aud: AUDIENCE, exp: expiresAt })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ aud: AUDIENCE, sub: ownerId, exp: expiresAt })).toString('base64url');
   const signature = await sign(payload);
 
   return { token: `${payload}.${signature}`, expiresAt };
@@ -54,7 +59,7 @@ export async function verifyMobileReadToken(token) {
   // 2. The payload must be ours and not expired.
   try {
     const payload = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
-    const isOurs = payload?.aud === AUDIENCE && Number.isInteger(payload?.exp);
+    const isOurs = payload?.aud === AUDIENCE && Number.isInteger(payload?.exp) && isValidOwnerId(payload?.sub);
     const isExpired = payload?.exp <= nowInSeconds();
     return isOurs && !isExpired ? payload : null;
   } catch {

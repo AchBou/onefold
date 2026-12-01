@@ -7,7 +7,7 @@ import { getByIdHandler, getMobileByIdHandler } from '../../../src/handlers/get-
 import { issueMobileReadToken } from '../../../src/auth/mobile-session-tokens.mjs';
 
 const id = 'f'.repeat(64);
-const deleted = { id, ext: 'jpg', status: 'deleted', deletedAt: '2026-11-20T00:00:00Z', expiresAt: 2000000000 };
+const deleted = { ownerId: 'owner', id, ext: 'jpg', status: 'deleted', deletedAt: '2026-11-20T00:00:00Z', expiresAt: 2000000000 };
 
 describe('items deleted from the vault are gone for every app', () => {
   const ddbMock = mockClient(DynamoDBDocumentClient);

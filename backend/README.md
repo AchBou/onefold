@@ -4,12 +4,12 @@ AWS SAM backend for Onefold metadata, randomized browse, asset integrity checks,
 
 ## Current Responsibilities
 
-- Store image and video metadata in DynamoDB using SHA-256 `id` as the primary key
+- Store image and video metadata in DynamoDB keyed by `ownerId` + SHA-256 `id`
 - Maintain `status` and `randomKey` fields for random discovery
 - Serve protected read endpoints for item lookup, random item lookup, randomized browse, and mobile read sessions
 - Validate upload requests and issue presigned S3 URLs for originals and thumbnails
 - Check whether metadata, originals, and thumbnails exist for repair flows
-- Expose a unified CloudFront entrypoint for the static frontend, `/api/*`, `/files/*`, and `/thumbnails/*`
+- Expose a unified CloudFront entrypoint for the static frontend, `/api/*`, and the media folders under `/u/*`
 - Redirect-gate frontend routes with a CloudFront Function and enforce signed cookies on API and media routes
 - Issue CloudFront signed cookies after a shared access code is submitted to `/auth/session`
 
@@ -79,9 +79,12 @@ For originals, `POST /api/uploads/sign` returns an `x-amz-checksum-sha256` heade
 Current data contracts:
 
 - canonical identifier: `id`
-- original object key: `files/<hash>.<ext>`
-- thumbnail object key: `thumbnails/thumbnail-<hash>.jpeg`
-- random browse index: `RandomImageIndex` on `status` + `randomKey`
+- owner: every item, file and device belongs to one (`src/config/owners.mjs`); one default owner, `owner`, for now
+- item key: `ownerId` (partition) + `id` (sort)
+- original object key: `u/<ownerId>/files/<hash>.<ext>`
+- thumbnail object key: `u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg`
+- browse and Deleted index: `OwnerStatusIndex` on `ownerId` + `status`
+- website answers carry `fileKey` and `thumbnailKey`; app answers carry signed `fileUrl` and `thumbnailUrl`; no answer includes `ownerId`
 
 ## Configuration
 
@@ -115,8 +118,8 @@ Matching SAM parameters:
 Notes:
 
 - The stack owns the DynamoDB metadata table.
-- The table uses `id` as the primary key.
-- `RandomImageIndex` is required for `GET /api/get-random-image` and `GET /api/browse/random`.
+- The table key is `ownerId` + `id`. A table created with the older `id`-only key cannot be changed in place: deploy with a new `LookupTableName` and copy the items, adding `ownerId: "owner"`.
+- `OwnerStatusIndex` is required for browse, random, tags and the Deleted view.
 - If a table with the target name already exists outside CloudFormation, import it or deploy with a new name.
 - `FrontendBucketName` is the private S3 bucket that stores the built frontend assets. S3 website hosting is not required.
 - `BucketName` is now both the upload target and the protected media origin behind CloudFront OAC.
@@ -295,7 +298,7 @@ The backend does not accept raw media bytes directly. Desktop and mobile clients
 3. Upload bytes to the returned S3 presigned URL (original and thumbnail)
 4. Register metadata through `POST /api`
 
-`POST /api` checks that both `files/<id>.<ext>` and `thumbnails/thumbnail-<id>.jpeg` exist before creating a new item, and returns `409` with `missing: ["original" | "thumbnail"]` otherwise, so browse never lists an item without its files. Re-registering an existing item returns it unchanged without the S3 check, which keeps retries and repair flows working.
+`POST /api` checks that both `u/<ownerId>/files/<id>.<ext>` and `u/<ownerId>/thumbnails/thumbnail-<id>.jpeg` exist before creating a new item, and returns `409` with `missing: ["original" | "thumbnail"]` otherwise, so browse never lists an item without its files. Re-registering an existing item returns it unchanged without the S3 check, which keeps retries and repair flows working.
 
 Validation for `POST /api/uploads/sign` includes:
 
@@ -316,7 +319,7 @@ The shared upload contract lives in `../../docs/upload-contract.md`.
 
 `POST /api` currently sets both fields on new metadata writes. If existing data is imported into the table later, it must be backfilled with those fields before relying on random discovery.
 
-Both endpoints read every active item from `RandomImageIndex` per request (the collection is small: a few hundred items is a few read units):
+Both endpoints read the owner's active items from `OwnerStatusIndex` per request (the collection is small: a few hundred items is a few read units):
 
 - `get-random-image` picks one item uniformly. `randomKey` is only the index sort key now, so gaps between keys no longer bias the pick.
 - `browse/random` orders items by `sha256(seed:id)`, with a new random seed per session. The cursor holds `{ seed, after }`, where `after` is the last position shown. An item added or removed mid-session does not reshuffle the rest, so nothing repeats or gets skipped. Cursors from the old `{ seed, segment, startKey }` format start a fresh shuffle; malformed cursors return 400.

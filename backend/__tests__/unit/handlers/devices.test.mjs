@@ -104,9 +104,10 @@ describe('device pairing and management', () => {
   });
 
   describe('GET /api/devices', () => {
-    it('lists devices without secrets and marks the current one', async () => {
-      const other = { deviceId: 'b'.repeat(16), name: 'Laptop', secretHash: 'x', pairedAt: '2026-02-01T00:00:00.000Z' };
-      ddbMock.on(ScanCommand).resolves({ Items: [TEST_DEVICE, other] });
+    it("lists the owner's devices without secrets and marks the current one", async () => {
+      const other = { deviceId: 'b'.repeat(16), ownerId: 'owner', name: 'Laptop', secretHash: 'x', pairedAt: '2026-02-01T00:00:00.000Z' };
+      const someoneElses = { deviceId: 'c'.repeat(16), ownerId: 'someone-else', name: 'Not mine', secretHash: 'y', pairedAt: '2026-03-01T00:00:00.000Z' };
+      ddbMock.on(ScanCommand).resolves({ Items: [TEST_DEVICE, other, someoneElses] });
 
       const result = await listDevicesHandler({ httpMethod: 'GET', headers: deviceHeaders });
 
@@ -131,6 +132,21 @@ describe('device pairing and management', () => {
       expect(result.statusCode).toBe(200);
       expect(JSON.parse(result.body)).toEqual({ deviceId: TEST_DEVICE.deviceId, removed: true });
       expect(ddbMock.commandCalls(DeleteCommand)[0].args[0].input.Key).toEqual({ deviceId: TEST_DEVICE.deviceId });
+    });
+
+    it("leaves another owner's device alone", async () => {
+      // DynamoDB refuses the delete because the row's ownerId does not match.
+      ddbMock.on(DeleteCommand).rejects(Object.assign(new Error('no'), { name: 'ConditionalCheckFailedException' }));
+
+      const result = await revokeDeviceHandler({
+        httpMethod: 'DELETE',
+        headers: deviceHeaders,
+        pathParameters: { deviceId: 'c'.repeat(16) }
+      });
+
+      expect(result.statusCode).toBe(200);
+      expect(JSON.parse(result.body).removed).toBe(false);
+      expect(ddbMock.commandCalls(DeleteCommand)[0].args[0].input.ExpressionAttributeValues).toEqual({ ':ownerId': 'owner' });
     });
 
     it('rejects a malformed device id', async () => {

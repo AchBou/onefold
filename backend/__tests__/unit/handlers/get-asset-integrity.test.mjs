@@ -20,7 +20,7 @@ describe('Test getAssetIntegrityHandler', () => {
   it('should report a healthy asset when original and thumbnail both exist', async () => {
     const id = 'a'.repeat(64);
     ddbMock.on(GetCommand, ITEMS_TABLE).resolves({
-      Item: { id, ext: 'jpg' }
+      Item: { ownerId: 'owner', id, ext: 'jpg' }
     });
     s3Mock.on(HeadObjectCommand).resolves({});
 
@@ -46,15 +46,15 @@ describe('Test getAssetIntegrityHandler', () => {
   it('should report repair required when the thumbnail is missing', async () => {
     const id = 'b'.repeat(64);
     ddbMock.on(GetCommand, ITEMS_TABLE).resolves({
-      Item: { id, ext: 'png' }
+      Item: { ownerId: 'owner', id, ext: 'png' }
     });
     s3Mock.on(HeadObjectCommand, {
       Bucket: process.env.BUCKET_NAME,
-      Key: `files/${id}.png`
+      Key: `u/owner/files/${id}.png`
     }).resolves({});
     s3Mock.on(HeadObjectCommand, {
       Bucket: process.env.BUCKET_NAME,
-      Key: `thumbnails/thumbnail-${id}.jpeg`
+      Key: `u/owner/thumbnails/thumbnail-${id}.jpeg`
     }).rejects({
       name: 'NotFound',
       $metadata: { httpStatusCode: 404 }

@@ -30,7 +30,7 @@ describe('tag routes', () => {
 
   describe('PATCH /api/assets/{id}/tags', () => {
     it('adds and removes tags and returns the result', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach', 'old'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', tags: ['beach', 'old'] } });
       ddbMock.on(UpdateCommand).resolves({});
 
       const result = await patchTags({ add: ['Sun'], remove: ['old'] });
@@ -44,7 +44,7 @@ describe('tag routes', () => {
     });
 
     it('removes the attribute when the last tag goes', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', tags: ['beach'] } });
       ddbMock.on(UpdateCommand).resolves({});
 
       const result = await patchTags({ remove: ['beach'] });
@@ -54,7 +54,7 @@ describe('tag routes', () => {
     });
 
     it('writes nothing when the tags do not change', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', tags: ['beach'] } });
 
       const result = await patchTags({ add: ['beach'] });
 
@@ -82,7 +82,7 @@ describe('tag routes', () => {
 
     it('caps the number of tags on one item', async () => {
       const many = Array.from({ length: 30 }, (_, index) => `tag${index}`);
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: many } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', tags: many } });
 
       expect((await patchTags({ add: ['one more'] })).statusCode).toBe(400);
     });
@@ -91,9 +91,9 @@ describe('tag routes', () => {
   describe('tag lists and filtered browse', () => {
     const hex = (n) => n.toString(16).padStart(64, '0');
     const items = [
-      { id: hex(1), ext: 'jpg', status: 'active', tags: ['beach', 'sun'] },
-      { id: hex(2), ext: 'jpg', status: 'active', tags: ['beach'] },
-      { id: hex(3), ext: 'mp4', status: 'active' }
+      { ownerId: 'owner', id: hex(1), ext: 'jpg', status: 'active', tags: ['beach', 'sun'] },
+      { ownerId: 'owner', id: hex(2), ext: 'jpg', status: 'active', tags: ['beach'] },
+      { ownerId: 'owner', id: hex(3), ext: 'mp4', status: 'active' }
     ];
 
     beforeEach(() => {

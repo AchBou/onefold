@@ -9,7 +9,7 @@ const DEVICE_ID_PATTERN = /^[a-f0-9]{16}$/;
 /**
  * GET /api/devices
  *
- * Lists paired devices so the person can see what has access to the vault. The answer
+ * Lists the owner's paired devices so the person can see what has access to their vault. The answer
  * marks the device that asked with `current: true`.
  */
 export const listDevicesHandler = defineRoute({
@@ -18,7 +18,7 @@ export const listDevicesHandler = defineRoute({
   access: Access.DEVICE,
   failureMessage: 'Failed to list devices',
   async handle({ event, caller }) {
-    const devices = await listDevices();
+    const devices = await listDevices(caller.ownerId);
     const withCurrent = devices.map((device) => ({
       ...device,
       current: device.deviceId === caller.deviceId
@@ -45,7 +45,7 @@ export const revokeDeviceHandler = defineRoute({
       return badRequest('Invalid device id', event);
     }
 
-    const removed = await deleteDevice(deviceId);
+    const removed = await deleteDevice(caller.ownerId, deviceId);
     console.info('revokeDevice', { deviceId, removed, by: caller.deviceId });
 
     return jsonResponse(200, { deviceId, removed }, event);

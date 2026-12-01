@@ -7,7 +7,7 @@ Transform:
 Parameters:
   LookupTableName:
     Type: String
-    Description: Name of the DynamoDB table managed by this stack
+    Description: Name of the DynamoDB items table managed by this stack (key ownerId + id)
     Default: onefold-items
   FrontendBucketName:
     Type: String
@@ -86,22 +86,27 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expiresAt
         Enabled: true
+      # Every item belongs to an owner: the key is { ownerId, id } (src/config/owners.mjs),
+      # so one table can hold several people later without moving data.
       AttributeDefinitions:
+      - AttributeName: ownerId
+        AttributeType: S
       - AttributeName: id
         AttributeType: S
       - AttributeName: status
         AttributeType: S
-      - AttributeName: randomKey
-        AttributeType: N
       KeySchema:
-      - AttributeName: id
+      - AttributeName: ownerId
         KeyType: HASH
+      - AttributeName: id
+        KeyType: RANGE
       GlobalSecondaryIndexes:
-      - IndexName: RandomImageIndex
+      # One owner's active (browse) or deleted (Deleted view) items.
+      - IndexName: OwnerStatusIndex
         KeySchema:
-        - AttributeName: status
+        - AttributeName: ownerId
           KeyType: HASH
-        - AttributeName: randomKey
+        - AttributeName: status
           KeyType: RANGE
         Projection:
           ProjectionType: ALL
@@ -468,22 +473,8 @@ Resources:
             TrustedKeyGroups:
               - !Ref ProtectedReadKeyGroup
             ViewerProtocolPolicy: redirect-to-https
-          - PathPattern: /files/*
-            AllowedMethods:
-              - GET
-              - HEAD
-              - OPTIONS
-            CachedMethods:
-              - GET
-              - HEAD
-              - OPTIONS
-            CachePolicyId: !Ref ProtectedReadStaticCachePolicy
-            Compress: true
-            TargetOriginId: MediaOrigin
-            TrustedKeyGroups:
-              - !Ref ProtectedReadKeyGroup
-            ViewerProtocolPolicy: redirect-to-https
-          - PathPattern: /thumbnails/*
+          # Media: u/<ownerId>/files/... and u/<ownerId>/thumbnails/... (src/items/storage.mjs).
+          - PathPattern: /u/*
             AllowedMethods:
               - GET
               - HEAD
@@ -535,8 +526,7 @@ Resources:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
             Resource:
-              - !Sub arn:aws:s3:::${BucketName}/files/*
-              - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+              - !Sub arn:aws:s3:::${BucketName}/u/*
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ProtectedReadSiteDistribution}
@@ -666,8 +656,7 @@ Resources:
           Action:
           - s3:GetObject
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/files/*
-          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+          - !Sub arn:aws:s3:::${BucketName}/u/*
       Environment:
         Variables:
           LOOKUP_TABLE: !Ref LookupTable
@@ -788,8 +777,7 @@ Resources:
           - s3:GetObject
           - s3:PutObject
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/files/*
-          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+          - !Sub arn:aws:s3:::${BucketName}/u/*
       # Delete from the vault: DeleteObject leaves a restorable version behind a delete marker
       # (the bucket is versioned); restore removes the marker (DeleteObjectVersion) and the
       # Deleted view previews the old thumbnail version (GetObjectVersion).
@@ -800,8 +788,7 @@ Resources:
           - s3:DeleteObjectVersion
           - s3:GetObjectVersion
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/files/*
-          - !Sub arn:aws:s3:::${BucketName}/thumbnails/*
+          - !Sub arn:aws:s3:::${BucketName}/u/*
       - Statement:
         - Effect: Allow
           Action:
@@ -909,7 +896,7 @@ Resources:
 
 Outputs:
   LookupTableName:
-    Description: DynamoDB table name used for image metadata
+    Description: DynamoDB items table (key ownerId + id)
     Value: !Ref LookupTable
   DevicesTableName:
     Description: DynamoDB table of paired devices
@@ -917,9 +904,9 @@ Outputs:
   LoginAttemptsTableName:
     Description: DynamoDB table holding failed-login counters (used by npm run unlock-logins)
     Value: !Ref LoginAttemptsTable
-  RandomImageIndexName:
-    Description: DynamoDB GSI for random active image queries
-    Value: RandomImageIndex
+  OwnerStatusIndexName:
+    Description: DynamoDB GSI listing one owner's active or deleted items
+    Value: OwnerStatusIndex
   WebEndpoint:
     Description: HTTP API default endpoint URL with /api base path
     Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/

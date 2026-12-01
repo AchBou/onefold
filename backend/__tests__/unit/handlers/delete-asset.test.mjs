@@ -30,7 +30,7 @@ describe('delete from the vault', () => {
 
   describe('DELETE /api/assets/{id}', () => {
     it('hides the item, sets a 30-day expiry and deletes both files', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'webm', status: 'active', tags: ['beach'] } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'webm', status: 'active', tags: ['beach'] } });
 
       const result = await call(deleteAssetHandler, 'DELETE');
 
@@ -44,11 +44,11 @@ describe('delete from the vault', () => {
       expect(update.ExpressionAttributeValues[':deleted']).toBe('deleted');
       expect(update.ConditionExpression).toBe('attribute_exists(#id)');
       const keys = s3Mock.commandCalls(DeleteObjectCommand).map((c) => c.args[0].input.Key).sort();
-      expect(keys).toEqual([`files/${id}.webm`, `thumbnails/thumbnail-${id}.jpeg`]);
+      expect(keys).toEqual([`u/owner/files/${id}.webm`, `u/owner/thumbnails/thumbnail-${id}.jpeg`]);
     });
 
     it('hides the item before touching files, so a failed file delete never shows a broken item', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', status: 'active' } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', status: 'active' } });
       s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 down'));
 
       const result = await call(deleteAssetHandler, 'DELETE');
@@ -58,7 +58,7 @@ describe('delete from the vault', () => {
     });
 
     it('does nothing for an item that does not exist or is already deleted', async () => {
-      ddbMock.on(GetCommand, ITEMS_TABLE).resolvesOnce({}).resolves({ Item: { id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000 } });
+      ddbMock.on(GetCommand, ITEMS_TABLE).resolvesOnce({}).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000 } });
 
       expect(JSON.parse((await call(deleteAssetHandler, 'DELETE')).body)).toEqual({ id, deleted: false });
       expect(JSON.parse((await call(deleteAssetHandler, 'DELETE')).body).deleted).toBe(true);
@@ -76,7 +76,7 @@ describe('delete from the vault', () => {
   });
 
   describe('POST /api/assets/{id}/restore', () => {
-    const deletedItem = { id, ext: 'jpg', status: 'deleted', deletedAt: '2026-11-01T00:00:00Z', expiresAt: 2000000000, tags: ['sun'] };
+    const deletedItem = { ownerId: 'owner', id, ext: 'jpg', status: 'deleted', deletedAt: '2026-11-01T00:00:00Z', expiresAt: 2000000000, tags: ['sun'] };
 
     function versionsWithMarker(key) {
       return {
@@ -94,7 +94,7 @@ describe('delete from the vault', () => {
       expect(result.statusCode).toBe(200);
       const removed = s3Mock.commandCalls(DeleteObjectCommand).map((c) => c.args[0].input);
       expect(removed.every((input) => input.VersionId === 'marker')).toBe(true);
-      expect(removed.map((input) => input.Key).sort()).toEqual([`files/${id}.jpg`, `thumbnails/thumbnail-${id}.jpeg`]);
+      expect(removed.map((input) => input.Key).sort()).toEqual([`u/owner/files/${id}.jpg`, `u/owner/thumbnails/thumbnail-${id}.jpeg`]);
       const update = ddbMock.commandCalls(UpdateCommand)[0].args[0].input;
       expect(update.UpdateExpression).toContain('REMOVE #deletedAt, #expiresAt');
       expect(update.ConditionExpression).toBe('#status = :deleted');
@@ -123,9 +123,9 @@ describe('delete from the vault', () => {
     it('lists restorable deleted items, newest first, with a preview of the old thumbnail', async () => {
       ddbMock.on(QueryCommand).resolves({
         Items: [
-          { id: 'a'.repeat(64), ext: 'jpg', status: 'deleted', deletedAt: '2026-11-01T00:00:00Z', expiresAt: 4000000000 },
-          { id: 'b'.repeat(64), ext: 'mp4', status: 'deleted', deletedAt: '2026-11-20T00:00:00Z', expiresAt: 4000000000, tags: ['x'] },
-          { id: 'c'.repeat(64), ext: 'jpg', status: 'deleted', deletedAt: '2026-09-01T00:00:00Z', expiresAt: 1000 }
+          { ownerId: 'owner', id: 'a'.repeat(64), ext: 'jpg', status: 'deleted', deletedAt: '2026-11-01T00:00:00Z', expiresAt: 4000000000 },
+          { ownerId: 'owner', id: 'b'.repeat(64), ext: 'mp4', status: 'deleted', deletedAt: '2026-11-20T00:00:00Z', expiresAt: 4000000000, tags: ['x'] },
+          { ownerId: 'owner', id: 'c'.repeat(64), ext: 'jpg', status: 'deleted', deletedAt: '2026-09-01T00:00:00Z', expiresAt: 1000 }
         ]
       });
       s3Mock.on(ListObjectVersionsCommand).callsFake((input) => ({
@@ -136,7 +136,7 @@ describe('delete from the vault', () => {
       const result = await listDeletedAssetsHandler({ httpMethod: 'GET', headers: fromDevice });
       const { items } = JSON.parse(result.body);
 
-      expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.ExpressionAttributeValues).toEqual({ ':deleted': 'deleted' });
+      expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.ExpressionAttributeValues).toEqual({ ':ownerId': 'owner', ':deleted': 'deleted' });
       expect(items.map((item) => item.id)).toEqual(['b'.repeat(64), 'a'.repeat(64)]);
       expect(items[0].tags).toEqual(['x']);
       expect(items[0].thumbnailUrl).toContain('versionId=old');

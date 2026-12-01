@@ -8,6 +8,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { getBucketName, getBucketRegion, getLookupTableName } from '../config/env.mjs';
+import { itemKey, OWNER_STATUS_INDEX } from './items-repository.mjs';
 import { findMissingAssets, originalObjectKey, thumbnailObjectKey } from './storage.mjs';
 
 // Deleting from the vault is undoable for this long. The upload bucket keeps replaced or
@@ -16,7 +17,6 @@ import { findMissingAssets, originalObjectKey, thumbnailObjectKey } from './stor
 export const RESTORE_WINDOW_DAYS = 30;
 export const DELETED_STATUS = 'deleted';
 const ACTIVE_STATUS = 'active';
-const INDEX_NAME = 'RandomImageIndex';
 const PREVIEW_URL_TTL_SECONDS = 900;
 
 const ddbDocClient = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -30,9 +30,10 @@ export function isDeleted(item) {
   return item?.status === DELETED_STATUS;
 }
 
-function itemKeys(item) {
-  const keys = [thumbnailObjectKey(item.id)];
-  if (typeof item.ext === 'string' && item.ext) keys.unshift(originalObjectKey(item.id, item.ext));
+/** The S3 keys of an item's files (the original only when its extension is known). */
+function itemFileKeys(item) {
+  const keys = [thumbnailObjectKey(item.ownerId, item.id)];
+  if (typeof item.ext === 'string' && item.ext) keys.unshift(originalObjectKey(item.ownerId, item.id, item.ext));
   return keys;
 }
 
@@ -47,14 +48,14 @@ export async function softDeleteItem(item, now = new Date()) {
 
   await ddbDocClient.send(new UpdateCommand({
     TableName: getLookupTableName(),
-    Key: { id: item.id },
+    Key: itemKey(item.ownerId, item.id),
     ConditionExpression: 'attribute_exists(#id)',
     UpdateExpression: 'SET #status = :deleted, #deletedAt = :deletedAt, #expiresAt = :expiresAt',
     ExpressionAttributeNames: { '#id': 'id', '#status': 'status', '#deletedAt': 'deletedAt', '#expiresAt': 'expiresAt' },
     ExpressionAttributeValues: { ':deleted': DELETED_STATUS, ':deletedAt': deletedAt, ':expiresAt': expiresAt }
   }));
 
-  await Promise.all(itemKeys(item).map((key) => s3().send(new DeleteObjectCommand({ Bucket: getBucketName(), Key: key }))));
+  await Promise.all(itemFileKeys(item).map((key) => s3().send(new DeleteObjectCommand({ Bucket: getBucketName(), Key: key }))));
 
   return { deletedAt, restorableUntil: new Date(expiresAt * 1000).toISOString() };
 }
@@ -80,19 +81,19 @@ async function undeleteKey(key) {
  * instead when the old file versions are already gone, and changes nothing in that case.
  */
 export async function restoreItem(item) {
-  await Promise.all(itemKeys(item).map(undeleteKey));
+  await Promise.all(itemFileKeys(item).map(undeleteKey));
 
-  const missing = await findMissingAssets(item.id, item.ext || null);
+  const missing = await findMissingAssets(item.ownerId, item.id, item.ext || null);
   if (missing.length > 0) {
     return { restored: false, missing };
   }
 
-  await reactivateItem(item.id);
+  await reactivateItem(item.ownerId, item.id);
   return { restored: true, missing: [] };
 }
 
 /** Marks a deleted row active again (files must already be back). */
-export async function reactivateItem(id, tags = null) {
+export async function reactivateItem(ownerId, id, tags = null) {
   const names = { '#status': 'status', '#deletedAt': 'deletedAt', '#expiresAt': 'expiresAt' };
   const values = { ':active': ACTIVE_STATUS, ':deleted': DELETED_STATUS };
   let update = 'SET #status = :active';
@@ -103,7 +104,7 @@ export async function reactivateItem(id, tags = null) {
   }
   await ddbDocClient.send(new UpdateCommand({
     TableName: getLookupTableName(),
-    Key: { id },
+    Key: itemKey(ownerId, id),
     ConditionExpression: '#status = :deleted',
     UpdateExpression: `${update} REMOVE #deletedAt, #expiresAt`,
     ExpressionAttributeNames: names,
@@ -112,8 +113,8 @@ export async function reactivateItem(id, tags = null) {
 }
 
 /** A short-lived link to the last version of a deleted item's thumbnail, for the Deleted view. */
-async function previousThumbnailUrl(id) {
-  const key = thumbnailObjectKey(id);
+async function previousThumbnailUrl(ownerId, id) {
+  const key = thumbnailObjectKey(ownerId, id);
   const previous = (await listKeyVersions(key)).find((version) => !version.isDeleteMarker);
   if (!previous) return null;
   return getSignedUrl(s3(), new GetObjectCommand({
@@ -123,17 +124,17 @@ async function previousThumbnailUrl(id) {
   }), { expiresIn: PREVIEW_URL_TTL_SECONDS });
 }
 
-/** Deleted items that can still be restored, most recently deleted first. */
-export async function listDeletedItems() {
+/** One owner's deleted items that can still be restored, most recently deleted first. */
+export async function listDeletedItems(ownerId) {
   const items = [];
   let startKey;
   do {
     const page = await ddbDocClient.send(new QueryCommand({
       TableName: getLookupTableName(),
-      IndexName: INDEX_NAME,
-      KeyConditionExpression: '#status = :deleted',
+      IndexName: OWNER_STATUS_INDEX,
+      KeyConditionExpression: 'ownerId = :ownerId AND #status = :deleted',
       ExpressionAttributeNames: { '#status': 'status' },
-      ExpressionAttributeValues: { ':deleted': DELETED_STATUS },
+      ExpressionAttributeValues: { ':ownerId': ownerId, ':deleted': DELETED_STATUS },
       ExclusiveStartKey: startKey
     }));
     items.push(...(page.Items || []));
@@ -151,6 +152,6 @@ export async function listDeletedItems() {
     tags: Array.isArray(item.tags) ? item.tags : [],
     deletedAt: item.deletedAt || null,
     restorableUntil: item.expiresAt ? new Date(item.expiresAt * 1000).toISOString() : null,
-    thumbnailUrl: await previousThumbnailUrl(item.id).catch(() => null)
+    thumbnailUrl: await previousThumbnailUrl(ownerId, item.id).catch(() => null)
   })));
 }

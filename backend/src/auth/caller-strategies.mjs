@@ -1,4 +1,5 @@
 import { getAppSecret } from '../config/app-secrets.mjs';
+import { DEFAULT_OWNER_ID } from '../config/owners.mjs';
 import { findDevice, markDeviceUsed } from '../devices/device-repository.mjs';
 import { isDeviceToken, parseDeviceToken, secretMatches } from '../devices/device-tokens.mjs';
 import { getBearerToken, getHeader } from '../http/request.mjs';
@@ -15,15 +16,17 @@ import { secureEquals } from './secure-compare.mjs';
 // A route lists the strategies it accepts (see access.mjs). Adding a new kind of caller
 // means adding one strategy here, not editing every handler.
 //
-// A caller object always has `kind`, plus details where useful:
+// A caller object always has `kind` and `ownerId` (whose vault it may use), plus details
+// where useful:
 //
-//     { kind: 'web' }
-//     { kind: 'phone' }
-//     { kind: 'device', deviceId: '3f9a…', deviceName: 'Office PC', ownerId: 'owner' }
+//     { kind: 'web', ownerId: 'owner' }
+//     { kind: 'phone', ownerId: 'owner' }
+//     { kind: 'device', ownerId: 'owner', deviceId: '3f9a…', deviceName: 'Office PC' }
 
 /**
  * The website. Its requests come through CloudFront, which adds a secret header that only
  * CloudFront knows. The browser itself proved the passphrase earlier (signed cookies).
+ * The cookies do not say who the person is, so the website reads the default owner's vault.
  */
 export const webVisitor = {
   kind: 'web',
@@ -34,7 +37,7 @@ export const webVisitor = {
     }
 
     const expected = await getAppSecret('readOriginSecret');
-    return secureEquals(provided, expected) ? { kind: 'web' } : null;
+    return secureEquals(provided, expected) ? { kind: 'web', ownerId: DEFAULT_OWNER_ID } : null;
   }
 };
 
@@ -48,7 +51,7 @@ export const phoneSession = {
     }
 
     const payload = await verifyMobileReadToken(token);
-    return payload ? { kind: 'phone' } : null;
+    return payload ? { kind: 'phone', ownerId: payload.sub } : null;
   }
 };
 
@@ -69,9 +72,9 @@ export const pairedDevice = {
     await markDeviceUsed(device);
     return {
       kind: 'device',
+      ownerId: device.ownerId,
       deviceId: device.deviceId,
-      deviceName: device.name,
-      ownerId: device.ownerId
+      deviceName: device.name
     };
   }
 };

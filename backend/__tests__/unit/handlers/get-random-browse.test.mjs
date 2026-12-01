@@ -5,7 +5,7 @@ import { resetActiveItemsCache } from '../../../src/items/random-browse.mjs';
 
 const hexId = (index) => index.toString(16).padStart(64, '0');
 const makeItems = (count) => Array.from({ length: count }, (_, index) => ({
-  id: hexId(index + 1), ext: 'jpg', status: 'active', randomKey: index / count
+  ownerId: 'owner', id: hexId(index + 1), ext: 'jpg', status: 'active', randomKey: index / count
 }));
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -51,8 +51,9 @@ describe('Test getRandomBrowseHandler', () => {
     const calls = ddbMock.commandCalls(QueryCommand);
     expect(calls).toHaveLength(2);
     expect(calls[0].args[0].input).toEqual(expect.objectContaining({
-      IndexName: 'RandomImageIndex',
-      KeyConditionExpression: '#status = :status'
+      IndexName: 'OwnerStatusIndex',
+      KeyConditionExpression: 'ownerId = :ownerId AND #status = :status',
+      ExpressionAttributeValues: { ':ownerId': 'owner', ':status': 'active' }
     }));
     expect(calls[1].args[0].input.ExclusiveStartKey).toEqual({ id: items[1].id });
   });
@@ -90,7 +91,7 @@ describe('Test getRandomBrowseHandler', () => {
     ddbMock.on(QueryCommand).resolves({ Items: items });
     const first = JSON.parse((await browse({ limit: '10' })).body);
 
-    const added = { id: hexId(999), ext: 'png', status: 'active', randomKey: 0.5 };
+    const added = { ownerId: 'owner', id: hexId(999), ext: 'png', status: 'active', randomKey: 0.5 };
     ddbMock.on(QueryCommand).resolves({ Items: [...items, added] });
     resetActiveItemsCache(); // as if the cached list expired mid-session
     const rest = [];

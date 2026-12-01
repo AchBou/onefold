@@ -41,7 +41,7 @@ describe('Test signUploadHandler', () => {
     expect(result.statusCode).toEqual(200);
     const body = JSON.parse(result.body);
     expect(body.uploadUrl).toEqual('https://example.com/upload');
-    expect(body.key).toEqual(`files/${id}.png`);
+    expect(body.key).toEqual(`u/owner/files/${id}.png`);
     const checksum = Buffer.from(id, 'hex').toString('base64');
     expect(body.headers).toEqual({
       'Content-Type': 'image/png',
@@ -108,7 +108,7 @@ describe('Test signUploadHandler', () => {
 
     expect(result.statusCode).toEqual(200);
     const body = JSON.parse(result.body);
-    expect(body.key).toEqual(`files/${id}.webm`);
+    expect(body.key).toEqual(`u/owner/files/${id}.webm`);
   });
 
   it('should issue a signed URL for mp4 uploads', async () => {
@@ -129,7 +129,7 @@ describe('Test signUploadHandler', () => {
 
     expect(result.statusCode).toEqual(200);
     const body = JSON.parse(result.body);
-    expect(body.key).toEqual(`files/${id}.mp4`);
+    expect(body.key).toEqual(`u/owner/files/${id}.mp4`);
   });
 
   it('should issue a signed URL for thumbnail uploads', async () => {
@@ -150,7 +150,7 @@ describe('Test signUploadHandler', () => {
 
     expect(result.statusCode).toEqual(200);
     const body = JSON.parse(result.body);
-    expect(body.key).toEqual(`thumbnails/thumbnail-${id}.jpeg`);
+    expect(body.key).toEqual(`u/owner/thumbnails/thumbnail-${id}.jpeg`);
     expect(body.headers).toEqual({
       'Content-Type': 'image/jpeg'
     });

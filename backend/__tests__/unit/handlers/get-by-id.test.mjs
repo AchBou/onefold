@@ -13,7 +13,7 @@ describe('Test getByIdHandler', () => {
     // This test invokes getByIdHandler() and compare the result  
     it('should get item by id', async () => { 
         const id = 'a'.repeat(64);
-        const item = { id, ext: 'jpg' }; 
+        const item = { ownerId: 'owner', id, ext: 'jpg' }; 
  
         // Return the specified value whenever the spied get function is called 
         ddbMock.on(GetCommand).resolves({
@@ -38,7 +38,7 @@ describe('Test getByIdHandler', () => {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify(item) 
+            body: JSON.stringify({ id, ext: 'jpg', fileKey: `u/owner/files/${id}.jpg`, thumbnailKey: `u/owner/thumbnails/thumbnail-${id}.jpeg` }) 
         }; 
  
         // Compare the result with the expected result 

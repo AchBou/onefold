@@ -3,7 +3,7 @@ import { defineRoute } from '../http/define-route.mjs';
 import { getRequestPath, parseJsonBody } from '../http/request.mjs';
 import { badRequest, conflict, jsonResponse, serverError } from '../http/responses.mjs';
 import { isDeleted, reactivateItem } from '../items/deletion.mjs';
-import { createItem, getItemById, setItemTags } from '../items/items-repository.mjs';
+import { createItem, getItemById, setItemTags, toPublicItem } from '../items/items-repository.mjs';
 import { isValidImageExt, isValidImageId } from '../items/media-rules.mjs';
 import { findMissingAssets } from '../items/storage.mjs';
 import { applyTagChange, itemTags, MAX_TAGS_PER_ITEM, parseTagList } from '../items/tags.mjs';
@@ -60,14 +60,15 @@ export const putItemHandler = defineRoute({
     }
 
     // --- The item already exists ------------------------------------------------------
-    const existing = await getItemById(id);
+    const { ownerId } = caller;
+    const existing = await getItemById(ownerId, id);
     if (existing && !isDeleted(existing)) {
       return respondWithExisting(existing, ext, tags, event);
     }
 
     // --- Both files must be in S3 before anything is written ---------------------------
     // Otherwise browse could list an item whose files are missing.
-    const missing = await findMissingAssets(id, ext);
+    const missing = await findMissingAssets(ownerId, id, ext);
     if (missing.length > 0) {
       console.warn('putItem refused: uploads missing', { path, id, ext, missing });
       return conflict('Upload the original and thumbnail before registering the item', event, { missing });
@@ -79,7 +80,7 @@ export const putItemHandler = defineRoute({
     }
 
     // --- A brand-new item ----------------------------------------------------------------
-    return createNewItem({ id, ext, date: body.date, tags }, event, path);
+    return createNewItem({ ownerId, id, ext, date: body.date, tags }, event, path);
   }
 });
 
@@ -95,14 +96,14 @@ async function respondWithExisting(existing, ext, tags, event) {
   const current = itemTags(existing);
   const merged = applyTagChange(current, { add: tags });
   if (merged.length === current.length) {
-    return jsonResponse(200, existing, event);
+    return jsonResponse(200, toPublicItem(existing), event);
   }
   if (merged.length > MAX_TAGS_PER_ITEM) {
     return badRequest(`An item can have at most ${MAX_TAGS_PER_ITEM} tags`, event);
   }
 
-  await setItemTags(existing.id, merged);
-  return jsonResponse(200, { ...existing, tags: merged }, event);
+  await setItemTags(existing.ownerId, existing.id, merged);
+  return jsonResponse(200, toPublicItem({ ...existing, tags: merged }), event);
 }
 
 /** Brings a deleted item back, keeping its old tags plus any new ones. */
@@ -112,11 +113,11 @@ async function restoreDeletedItem(existing, ext, tags, event, path) {
   }
 
   const merged = applyTagChange(itemTags(existing), { add: tags });
-  await reactivateItem(existing.id, merged.length > 0 ? merged : null);
+  await reactivateItem(existing.ownerId, existing.id, merged.length > 0 ? merged : null);
   console.info('putItem restored a deleted item', { path, id: existing.id });
 
   // The answer shows the item as it is now: active, without the deletion fields.
-  const { deletedAt, expiresAt, ...rest } = existing;
+  const { deletedAt, expiresAt, ...rest } = toPublicItem(existing);
   return jsonResponse(200, {
     ...rest,
     status: 'active',
@@ -125,8 +126,9 @@ async function restoreDeletedItem(existing, ext, tags, event, path) {
 }
 
 /** Writes a new item. If another upload of the same file got there first, answers with that. */
-async function createNewItem({ id, ext, date, tags }, event, path) {
+async function createNewItem({ ownerId, id, ext, date, tags }, event, path) {
   const item = {
+    ownerId,
     id,
     ext,
     date: date || new Date().toISOString(),
@@ -138,11 +140,11 @@ async function createNewItem({ id, ext, date, tags }, event, path) {
   const created = await createItem(item);
   if (created) {
     console.info('putItem succeeded', { path, id, ext });
-    return jsonResponse(200, item, event);
+    return jsonResponse(200, toPublicItem(item), event);
   }
 
   // Another request registered the same id between our read and our write.
-  const winner = await getItemById(id);
+  const winner = await getItemById(ownerId, id);
   if (!winner) {
     return serverError('Failed to resolve existing item', event);
   }

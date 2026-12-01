@@ -45,8 +45,8 @@ describe('Test putItemHandler', () => {
     }));
     const heads = s3Mock.commandCalls(HeadObjectCommand).map((call) => call.args[0].input);
     expect(heads).toEqual(expect.arrayContaining([
-      { Bucket: 'test-upload-bucket', Key: `files/${id}.jpg` },
-      { Bucket: 'test-upload-bucket', Key: `thumbnails/thumbnail-${id}.jpeg` }
+      { Bucket: 'test-upload-bucket', Key: `u/owner/files/${id}.jpg` },
+      { Bucket: 'test-upload-bucket', Key: `u/owner/thumbnails/thumbnail-${id}.jpeg` }
     ]));
     expect(ddbMock.commandCalls(PutCommand)[0].args[0].input.ConditionExpression)
       .toBe('attribute_not_exists(#id)');
@@ -57,7 +57,7 @@ describe('Test putItemHandler', () => {
     ['original', 'files/']
   ])('should return 409 and write nothing when the %s is missing', async (part, prefix) => {
     const id = 'd'.repeat(64);
-    s3Mock.on(HeadObjectCommand, { Key: prefix === 'files/' ? `files/${id}.png` : `thumbnails/thumbnail-${id}.jpeg` })
+    s3Mock.on(HeadObjectCommand, { Key: prefix === 'files/' ? `u/owner/files/${id}.png` : `u/owner/thumbnails/thumbnail-${id}.jpeg` })
       .rejects(notFoundError());
 
     const result = await register({ id, ext: 'png' });
@@ -94,21 +94,22 @@ describe('Test putItemHandler', () => {
 
   it('should return an existing item unchanged without checking S3 (retries and repairs)', async () => {
     const id = 'a'.repeat(64);
-    const existing = { id, ext: 'jpg', date: '2025-01-01T00:00:00.000Z', status: 'active', randomKey: 0.11 };
+    const existing = { ownerId: 'owner', id, ext: 'jpg', date: '2025-01-01T00:00:00.000Z', status: 'active', randomKey: 0.11 };
     ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: existing });
     s3Mock.on(HeadObjectCommand).rejects(notFoundError());
 
     const result = await register({ id, ext: 'jpg', date: '2030-01-01T00:00:00.000Z' });
 
     expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body)).toEqual(existing);
+    const { ownerId, ...visible } = existing;
+    expect(JSON.parse(result.body)).toEqual(visible);
     expect(s3Mock.commandCalls(HeadObjectCommand)).toHaveLength(0);
     expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
   });
 
   it('should reject a duplicate id registered with a different extension', async () => {
     const id = 'c'.repeat(64);
-    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg' } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg' } });
 
     const result = await register({ id, ext: 'png' });
 
@@ -118,7 +119,7 @@ describe('Test putItemHandler', () => {
 
   it('should return the winner when another request registers the same id first', async () => {
     const id = 'a'.repeat(64);
-    const winner = { id, ext: 'jpg', status: 'active', randomKey: 0.9 };
+    const winner = { ownerId: 'owner', id, ext: 'jpg', status: 'active', randomKey: 0.9 };
     ddbMock.on(GetCommand, ITEMS_TABLE).resolvesOnce({}).resolves({ Item: winner });
     ddbMock.on(PutCommand).rejects(Object.assign(new Error('already exists'), {
       name: 'ConditionalCheckFailedException'
@@ -127,7 +128,8 @@ describe('Test putItemHandler', () => {
     const result = await register({ id, ext: 'jpg' });
 
     expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body)).toEqual(winner);
+    const { ownerId, ...visible } = winner;
+    expect(JSON.parse(result.body)).toEqual(visible);
   });
 
   it('should reject a request with no credentials', async () => {
@@ -155,7 +157,7 @@ describe('Test putItemHandler', () => {
 
   it('should add tags to an item that is already saved', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', tags: ['beach'] } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', tags: ['beach'] } });
     ddbMock.on(UpdateCommand).resolves({});
 
     const result = await register({ id, ext: 'jpg', tags: ['sun'] });
@@ -170,7 +172,7 @@ describe('Test putItemHandler', () => {
   it('should bring back a deleted item when its files are uploaded again', async () => {
     const id = 'a'.repeat(64);
     ddbMock.on(GetCommand, ITEMS_TABLE).resolves({
-      Item: { id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000, randomKey: 0.3, tags: ['beach'] }
+      Item: { ownerId: 'owner', id, ext: 'jpg', status: 'deleted', deletedAt: 'x', expiresAt: 2000000000, randomKey: 0.3, tags: ['beach'] }
     });
     ddbMock.on(UpdateCommand).resolves({});
 
@@ -189,7 +191,7 @@ describe('Test putItemHandler', () => {
 
   it('should not bring back a deleted item before its files are uploaded', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { id, ext: 'jpg', status: 'deleted' } });
+    ddbMock.on(GetCommand, ITEMS_TABLE).resolves({ Item: { ownerId: 'owner', id, ext: 'jpg', status: 'deleted' } });
     s3Mock.on(HeadObjectCommand).rejects(notFoundError());
 
     const result = await register({ id, ext: 'jpg' });

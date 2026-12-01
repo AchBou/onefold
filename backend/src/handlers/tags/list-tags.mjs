@@ -17,8 +17,8 @@ function createListTagsRoute({ name, access, preflight = true }) {
     access,
     preflight,
     failureMessage: 'Failed to list tags',
-    async handle({ event }) {
-      const items = await loadActiveItems();
+    async handle({ event, caller }) {
+      const items = await loadActiveItems(caller.ownerId);
       const untagged = items.filter((item) => itemTags(item).length === 0).length;
 
       return jsonResponse(200, { tags: countTags(items), total: items.length, untagged }, event);

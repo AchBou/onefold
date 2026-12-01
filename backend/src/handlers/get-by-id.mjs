@@ -4,12 +4,12 @@ import { getPathParam } from '../http/request.mjs';
 import { badRequest, jsonResponse, notFound } from '../http/responses.mjs';
 import { isDeleted } from '../items/deletion.mjs';
 import { getItemById } from '../items/items-repository.mjs';
-import { withSignedMediaLinks } from '../items/media-links.mjs';
+import { withMediaKeys, withSignedMediaLinks } from '../items/media-links.mjs';
 import { isValidImageId } from '../items/media-rules.mjs';
 
-/** Loads an item, treating a deleted one as missing: it is gone for every app. */
-async function findVisibleItem(id) {
-  const item = await getItemById(id);
+/** Loads one of the owner's items, treating a deleted one as missing: it is gone for every app. */
+async function findVisibleItem(ownerId, id) {
+  const item = await getItemById(ownerId, id);
   return isDeleted(item) ? null : item;
 }
 
@@ -25,13 +25,14 @@ export const getByIdHandler = defineRoute({
   access: Access.WEB,
   preflight: false,
   failureMessage: 'Failed to get item',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
-    return jsonResponse(200, await findVisibleItem(id), event);
+    const item = await findVisibleItem(caller.ownerId, id);
+    return jsonResponse(200, item ? withMediaKeys(item) : null, event);
   }
 });
 
@@ -41,13 +42,13 @@ export const getMobileByIdHandler = defineRoute({
   method: 'GET',
   access: Access.PHONE,
   failureMessage: 'Failed to get item',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
-    const item = await findVisibleItem(id);
+    const item = await findVisibleItem(caller.ownerId, id);
     if (!item) {
       return notFound('Media was not found', event);
     }

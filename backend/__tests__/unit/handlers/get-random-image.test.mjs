@@ -20,16 +20,21 @@ describe('Test getRandomImageHandler', () => {
 
   it('should return an active image from the random index', async () => {
     const id = 'a'.repeat(64);
-    ddbMock.on(QueryCommand).resolves({ Items: [{ id, ext: 'jpg', status: 'active', randomKey: 0.8 }] });
+    ddbMock.on(QueryCommand).resolves({ Items: [{ ownerId: 'owner', id, ext: 'jpg', status: 'active', randomKey: 0.8 }] });
 
     const result = await getRandom();
 
     expect(result.statusCode).toEqual(200);
-    expect(JSON.parse(result.body)).toEqual({ id, ext: 'jpg' });
+    expect(JSON.parse(result.body)).toEqual({
+      id,
+      ext: 'jpg',
+      fileKey: `u/owner/files/${id}.jpg`,
+      thumbnailKey: `u/owner/thumbnails/thumbnail-${id}.jpeg`
+    });
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toEqual(expect.objectContaining({
       TableName: 'onefold-items',
-      IndexName: 'RandomImageIndex',
-      KeyConditionExpression: '#status = :status'
+      IndexName: 'OwnerStatusIndex',
+      KeyConditionExpression: 'ownerId = :ownerId AND #status = :status'
     }));
   });
 
@@ -37,9 +42,9 @@ describe('Test getRandomImageHandler', () => {
     // Under the old "first key above a random point" rule, the item after the big gap
     // (0.01 -> 0.99) would win about 98% of the time.
     const items = [
-      { id: 'a'.repeat(64), ext: 'jpg', randomKey: 0 },
-      { id: 'b'.repeat(64), ext: 'jpg', randomKey: 0.01 },
-      { id: 'c'.repeat(64), ext: 'jpg', randomKey: 0.99 }
+      { ownerId: 'owner', id: 'a'.repeat(64), ext: 'jpg', randomKey: 0 },
+      { ownerId: 'owner', id: 'b'.repeat(64), ext: 'jpg', randomKey: 0.01 },
+      { ownerId: 'owner', id: 'c'.repeat(64), ext: 'jpg', randomKey: 0.99 }
     ];
     ddbMock.on(QueryCommand).resolves({ Items: items });
 

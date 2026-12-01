@@ -42,7 +42,7 @@ export const signUploadHandler = defineRoute({
   method: 'POST',
   access: Access.UPLOADER,
   failureMessage: 'Failed to create upload URL',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const body = parseJsonBody(event);
     if (!body) {
       return badRequest('Invalid JSON body', event);
@@ -77,7 +77,9 @@ export const signUploadHandler = defineRoute({
     }
 
     // --- Build the signed URL ----------------------------------------------------------
-    const key = isThumbnail ? thumbnailObjectKey(id) : originalObjectKey(id, normalizedExt);
+    const key = isThumbnail
+      ? thumbnailObjectKey(caller.ownerId, id)
+      : originalObjectKey(caller.ownerId, id, normalizedExt);
     const commandInput = {
       Bucket: getBucketName(),
       Key: key,

@@ -3,7 +3,7 @@ import { defineRoute } from '../../http/define-route.mjs';
 import { getPathParam } from '../../http/request.mjs';
 import { badRequest, conflict, jsonResponse, notFound } from '../../http/responses.mjs';
 import { isDeleted, listDeletedItems, restoreItem, softDeleteItem } from '../../items/deletion.mjs';
-import { getItemById } from '../../items/items-repository.mjs';
+import { getItemById, toPublicItem } from '../../items/items-repository.mjs';
 import { isValidImageId } from '../../items/media-rules.mjs';
 
 // Delete, restore and the Deleted list. All three need a paired device: the phone can
@@ -25,13 +25,13 @@ export const deleteAssetHandler = defineRoute({
   method: 'DELETE',
   access: Access.DEVICE,
   failureMessage: 'Failed to delete the item',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
-    const item = await getItemById(id);
+    const item = await getItemById(caller.ownerId, id);
     if (!item) {
       return jsonResponse(200, { id, deleted: false }, event);
     }
@@ -57,19 +57,19 @@ export const restoreAssetHandler = defineRoute({
   method: 'POST',
   access: Access.DEVICE,
   failureMessage: 'Failed to restore the item',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
-    const item = await getItemById(id);
+    const item = await getItemById(caller.ownerId, id);
     if (!item) {
       return notFound('This item is gone for good', event);
     }
 
     if (!isDeleted(item)) {
-      return jsonResponse(200, { id, restored: true, item }, event);
+      return jsonResponse(200, { id, restored: true, item: toPublicItem(item) }, event);
     }
 
     const result = await restoreItem(item);
@@ -78,7 +78,8 @@ export const restoreAssetHandler = defineRoute({
     }
 
     console.info('restoreAsset succeeded', { id });
-    return jsonResponse(200, { id, restored: true, item: await getItemById(id) }, event);
+    const restored = await getItemById(caller.ownerId, id);
+    return jsonResponse(200, { id, restored: true, item: toPublicItem(restored) }, event);
   }
 });
 
@@ -88,7 +89,7 @@ export const listDeletedAssetsHandler = defineRoute({
   method: 'GET',
   access: Access.DEVICE,
   failureMessage: 'Failed to list deleted items',
-  async handle({ event }) {
-    return jsonResponse(200, { items: await listDeletedItems() }, event);
+  async handle({ event, caller }) {
+    return jsonResponse(200, { items: await listDeletedItems(caller.ownerId) }, event);
   }
 });

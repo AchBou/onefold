@@ -3,7 +3,7 @@ import { defineRoute } from '../../http/define-route.mjs';
 import { getPathParam } from '../../http/request.mjs';
 import { badRequest, jsonResponse } from '../../http/responses.mjs';
 import { isDeleted } from '../../items/deletion.mjs';
-import { getItemById } from '../../items/items-repository.mjs';
+import { getItemById, toPublicItem } from '../../items/items-repository.mjs';
 import { isValidImageExt, isValidImageId } from '../../items/media-rules.mjs';
 import { findMissingAssets } from '../../items/storage.mjs';
 
@@ -27,14 +27,14 @@ export const getAssetIntegrityHandler = defineRoute({
   method: 'GET',
   access: Access.UPLOADER,
   failureMessage: 'Failed to check asset integrity',
-  async handle({ event }) {
+  async handle({ event, caller }) {
     const id = getPathParam(event, 'id');
     if (!isValidImageId(id)) {
       return badRequest('Invalid image id', event);
     }
 
     // A deleted item counts as absent, so apps upload it again (which restores it).
-    const found = await getItemById(id);
+    const found = await getItemById(caller.ownerId, id);
     const item = isDeleted(found) ? null : found;
 
     if (!item) {
@@ -49,7 +49,7 @@ export const getAssetIntegrityHandler = defineRoute({
     }
 
     const ext = typeof item.ext === 'string' ? item.ext.toLowerCase() : '';
-    const missing = await findMissingAssets(id, isValidImageExt(ext) ? ext : null);
+    const missing = await findMissingAssets(caller.ownerId, id, isValidImageExt(ext) ? ext : null);
 
     return jsonResponse(200, {
       id,
@@ -58,7 +58,7 @@ export const getAssetIntegrityHandler = defineRoute({
       thumbnailExists: !missing.includes('thumbnail'),
       repairRequired: missing.length > 0,
       missing,
-      item
+      item: toPublicItem(item)
     }, event);
   }
 });
