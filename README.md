@@ -107,9 +107,7 @@ Frontend public env, optional same-origin overrides:
 - `PUBLIC_API_BASE_URL`
 - `PUBLIC_CLOUDFRONT_BASE_URL`
 
-Desktop app env:
-
-- `VITE_API_BASE_URL`
+Desktop app: nothing to configure. On first launch it asks for your vault's address and passphrase. `VITE_API_BASE_URL` in `.env` is an optional default for development.
 
 Mobile private config (`apps/mobile/mobile.private.json`), no keys:
 

@@ -12,6 +12,8 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
 3. **Self-host release**
    - [x] One-command deploy: `npm run deploy` (every SAM parameter has a default, the stack creates its buckets, secrets bootstrapped by name, website uploaded, custom domain optional)
    - [ ] First-run onboarding in each client (vault URL, passphrase, pairing)
+     - [x] Desktop: asks for the vault address (checked with `GET /auth/vault`), then pairs; "Use another vault" in the Devices panel
+     - [ ] Phone
    - [ ] Export everything: one-click full download, so leaving Onefold is always possible
    - [ ] Space freed counter, in total and per device
    - [ ] Choose a license; ffmpeg is bundled GPL-enabled on Windows, so check the license obligations before publishing
