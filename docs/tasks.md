@@ -61,6 +61,7 @@ Desktop app:
 - [x] Native image thumbnail generation
 - [x] Native WebM thumbnail generation with ffmpeg fallback behavior
 - [x] Manual thumbnail regeneration for existing files
+- [x] Readable layout: uploader and Watch tab state in store classes (`FileStatusBook`, `WatchedFolder`, `UploadTags`, `UploadActions`, `WatchFeed`, `DeletedItems`), code grouped by feature (`vault/`, `media/`, `uploader/`, `watch/`)
 
 Mobile app:
 
