@@ -686,6 +686,11 @@ Resources:
           Properties:
             Path: /auth/devices
             Method: OPTIONS
+        VaultInfo:
+          Type: HttpApi
+          Properties:
+            Path: /auth/vault
+            Method: GET
 
   ReadFunction:
     Type: AWS::Serverless::Function

@@ -167,7 +167,7 @@ async function main() {
   step('Done');
   console.log(`Your vault:  ${outputs.VaultUrl}`);
   console.log('\nConnect the apps to it:');
-  console.log(`  Desktop  apps/desktop/.env            VITE_API_BASE_URL=${outputs.VaultApiUrl}`);
+  console.log(`  Desktop  type ${outputs.VaultUrl} on the app's first screen`);
   console.log(`  Phone    apps/mobile/mobile.private.json   "apiBaseUrl": "${outputs.VaultApiUrl}"`);
   console.log('\nChange the passphrase any time with: npm run set-access-code');
 }

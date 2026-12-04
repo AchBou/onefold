@@ -52,6 +52,7 @@ Access endpoints (the vault passphrase):
 - `POST /auth/session`: website login, sets signed CloudFront cookies
 - `POST /auth/mobile/session`: phone login, returns a one-hour session token
 - `POST /auth/devices` with `{ code, name }`: pairs a device (the desktop app) and returns its own long-lived token, once
+- `GET /auth/vault`: no login; answers `{ service: "onefold", apiVersion: 1 }` so an app can check a typed vault address before asking for the passphrase
 
 Device endpoints (paired device only):
 
