@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyIntegrity, confirmStoredFiles, describeMediaProblem, isSafelyStored } from '../src/lib/functions/uploadSafety.js';
+import { classifyIntegrity, confirmStoredFiles, describeMediaProblem, isSafelyStored } from '../src/lib/uploader/uploadSafety.js';
 
 const complete = { id: 'a', metadataExists: true, originalExists: true, thumbnailExists: true, repairRequired: false, missing: [] };
 

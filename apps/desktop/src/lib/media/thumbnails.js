@@ -1,6 +1,6 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
-import { requestUploadTarget } from "./uploadFile.js";
+import { requestUploadTarget } from "../vault/uploads.js";
 import { httpFetch } from "../config/httpClient.js";
 
 const MAX_DIMENSION = 320;

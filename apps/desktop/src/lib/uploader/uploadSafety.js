@@ -3,7 +3,7 @@
 // may leave this PC.
 
 /**
- * @typedef {import("./checkAssetIntegrity.js").AssetIntegrity} AssetIntegrity
+ * @typedef {import("../vault/integrity.js").AssetIntegrity} AssetIntegrity
  */
 
 /**

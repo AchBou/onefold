@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { parseTagInput } from "$lib/functions/tags.js";
+  import { parseTagInput } from "$lib/tags/tagRules.js";
 
   // A row of tag chips with a text box. Type a tag and press Enter (or a comma) to add it,
   // or click one of the bubbles below: your most used tags, narrowed by what you type.

@@ -14,6 +14,28 @@ Originals and thumbnails are content-hash based. The uploader computes the SHA-2
 - Regenerate thumbnails manually for already-known files.
 - Generate image thumbnails natively and WebM thumbnails through a native ffmpeg path.
 
+## Code Layout
+
+`src/routes/+page.svelte` shows the pairing screen until this PC is paired, then the uploader. The state and the work live in small store classes (Svelte 5 runes); the components create them and only display what they hold.
+
+Uploader (`src/lib/uploader/`, used by `UploaderApp.svelte`):
+
+- `fileStatus.svelte.js`: `FileStatusBook`, what is known about each file by path, and which list tab it belongs in
+- `watchedFolder.svelte.js`: `WatchedFolder`, choosing, listing and watching the folder, and checking files against the vault in the background
+- `uploadTags.svelte.js`: `UploadTags`, batch tags, a new file's own tags, changing saved tags, suggestions
+- `uploadActions.svelte.js`: `UploadActions`, upload, repair, new cover, delete from the vault, Upload all / Repair all, moving files to the Recycle Bin
+- `uploadSafety.js`, `fileInfo.js`, `workerPool.js`: pure rules and helpers, tested in `tests/`
+
+Watch tab (`src/lib/watch/`, used by `WatchView.svelte`): `WatchFeed` (the shuffled feed, filter, viewer position, tagging, delete with Undo) and `DeletedItems` (Recently deleted, restore).
+
+Screen pieces live in `src/lib/components/uploader/` and `src/lib/components/watch/`; they get props and report clicks. `UploaderApp.svelte` asks before anything that deletes or moves files.
+
+The rest is grouped by what it touches:
+
+- `src/lib/vault/`: the vault's API (`vaultApi.js` is the one place requests are sent), the device session, integrity, items, tags and uploads
+- `src/lib/media/`: local files through Tauri commands (hashing, header check, thumbnails, video previews)
+- `src/lib/tags/tagRules.js`: what a tag may look like, the same rules as the backend
+
 ## Configuration
 
 Copy `.env.example` to `.env` and provide:
@@ -52,6 +74,7 @@ npm install
 npm run ffmpeg:ensure
 npm run dev
 npm run check
+npm run test
 npm run tauri -- dev
 npm run build
 npm run tauri -- build

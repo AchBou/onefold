@@ -1,9 +1,9 @@
 import { buildApiUrl } from "../config/apiEnv.js";
-import { vaultRequest } from "../vault/vaultApi.js";
+import { vaultRequest } from "./vaultApi.js";
 
 /**
  * What the vault holds for one file (GET /api/assets/{id}/integrity).
- * uploadSafety.js turns this answer into "safe to remove from this PC" or not.
+ * uploader/uploadSafety.js turns this answer into "safe to remove from this PC" or not.
  *
  * @typedef {{
  *   id: string,

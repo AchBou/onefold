@@ -1,4 +1,4 @@
-import { forgetVideoPreview, requestVideoPreview } from '../functions/videoPreview.js';
+import { forgetVideoPreview, requestVideoPreview } from '../media/videoPreview.js';
 import { getErrorDetail } from './fileInfo.js';
 
 // Preview pictures for the file list.
