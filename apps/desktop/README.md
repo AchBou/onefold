@@ -36,17 +36,16 @@ The rest is grouped by what it touches:
 - `src/lib/media/`: local files through Tauri commands (hashing, header check, thumbnails, video previews)
 - `src/lib/tags/tagRules.js`: what a tag may look like, the same rules as the backend
 
-## Configuration
+## First Launch
 
-Copy `.env.example` to `.env` and provide:
+The app needs no configuration file. On first launch it asks:
 
-- `VITE_API_BASE_URL`
+1. **Which vault?** The address `npm run deploy` printed (or your own domain). The app asks that address `GET /auth/vault` to make sure it is a Onefold vault, then remembers it.
+2. **Connect this PC.** A name for the PC and the vault passphrase. The vault gives this PC its own token; the passphrase is not saved.
 
-Current `.env` shape:
+To switch vaults later, open the Devices panel and choose **Use another vault**. That signs this PC out of the old vault and goes back to step 1. Files already uploaded stay where they are.
 
-```env
-VITE_API_BASE_URL=https://your-api-id.execute-api.your-region.amazonaws.com/api
-```
+For development builds, `VITE_API_BASE_URL` in `.env` (see `.env.example`) sets a default vault address, used until one is saved in the app.
 
 The desktop app no longer needs direct AWS credentials for S3 or DynamoDB access.
 

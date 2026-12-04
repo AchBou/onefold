@@ -1,4 +1,4 @@
-import { buildApiUrl, buildAuthUrl } from '../config/apiEnv.js';
+import { buildApiUrl, buildAuthUrl } from './vaultAddress.svelte.js';
 import { httpFetch } from '../config/httpClient.js';
 import { deviceSession, forgetPairing } from './deviceSession.svelte.js';
 

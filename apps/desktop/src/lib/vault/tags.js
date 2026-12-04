@@ -1,4 +1,4 @@
-import { buildApiUrl } from "../config/apiEnv.js";
+import { buildApiUrl } from "./vaultAddress.svelte.js";
 import { vaultRequest } from "./vaultApi.js";
 
 // Tags in the vault: the list of tags in use, and changing an item's tags.

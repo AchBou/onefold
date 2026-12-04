@@ -1,4 +1,4 @@
-import { buildApiUrl } from "../config/apiEnv.js";
+import { buildApiUrl } from "./vaultAddress.svelte.js";
 import { vaultRequest } from "./vaultApi.js";
 
 /**

@@ -2,12 +2,14 @@
   import { onMount } from "svelte";
   import { listDevices, revokeDevice } from "$lib/vault/vaultApi.js";
   import type { DeviceListEntry } from "$lib/vault/vaultApi.js";
-  import { forgetPairing } from "$lib/vault/deviceSession.svelte.js";
+  import { deviceSession, forgetPairing } from "$lib/vault/deviceSession.svelte.js";
+  import { forgetVaultAddress, vaultHost } from "$lib/vault/vaultAddress.svelte.js";
 
   // A small dialog listing every PC paired with the vault.
   //
   // "Remove" signs that PC out at once. Removing this PC ("Unpair") also forgets the token
-  // here, which brings back the pairing screen.
+  // here, which brings back the pairing screen. "Use another vault" unpairs this PC and goes
+  // back to the first screen, where a different vault address can be typed.
 
   let { onClose }: { onClose: () => void } = $props();
 
@@ -49,6 +51,31 @@
     } finally {
       removingId = null;
     }
+  }
+
+  /**
+   * Leaves this vault: signs this PC out of it (if the vault can be reached), then forgets
+   * the pairing and the address. Files already uploaded stay in the vault.
+   */
+  async function useAnotherVault(): Promise<void> {
+    const question = `Disconnect this PC from ${vaultHost()}?
+
+` +
+      "Everything already uploaded stays in that vault. You can then type another vault's address, " +
+      "or this one again with its passphrase.";
+    if (!confirm(question)) return;
+
+    const ownId = deviceSession.device?.deviceId;
+    if (ownId) {
+      try {
+        await revokeDevice(ownId);
+      } catch (error) {
+        // Leave anyway; the old vault's device list can remove this PC later.
+        console.warn("Could not sign this PC out of the old vault", error);
+      }
+    }
+    forgetPairing();
+    forgetVaultAddress();
   }
 
   /** "3 Dec 2026" style dates; the time of day does not matter here. */
@@ -98,6 +125,11 @@
       {/each}
     </ul>
   {/if}
+
+  <footer>
+    <span class="muted">Vault: {vaultHost()}</span>
+    <button class="switch" onclick={useAnotherVault} disabled={removingId !== null}>Use another vault</button>
+  </footer>
 </div>
 
 <style>
@@ -187,6 +219,26 @@
     cursor: pointer;
   }
 
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .switch {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .switch:disabled,
   .remove:disabled {
     opacity: 0.6;
     cursor: default;

@@ -1,5 +1,5 @@
 import { readFile } from '@tauri-apps/plugin-fs';
-import { buildApiUrl } from "../config/apiEnv.js";
+import { buildApiUrl } from "./vaultAddress.svelte.js";
 import { httpFetch } from "../config/httpClient.js";
 import { computeFileHash } from "../media/fileHash.js";
 import { vaultRequest } from "./vaultApi.js";
