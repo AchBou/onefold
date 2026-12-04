@@ -60,10 +60,15 @@ Parameters:
     Type: String
     Description: Comma-separated list of allowed CORS origins
     Default: http://localhost:5173,http://localhost:1420
+  LoginIpFailuresPerHour:
+    Type: Number
+    Description: Wrong passphrases per hour from one address (IPv4, or IPv6 /64) before that address pauses for an hour
+    Default: 10
+    MinValue: 1
   LoginGlobalFailuresPerHour:
     Type: Number
-    Description: Wrong access codes per hour (from anyone) before every login pauses for an hour
-    Default: 20
+    Description: Backstop - wrong passphrases per hour from all addresses together before every login pauses for an hour
+    Default: 100
     MinValue: 1
 
 Resources:
@@ -111,7 +116,8 @@ Resources:
         Projection:
           ProjectionType: ALL
 
-  # Failed-login counters and lockouts for the access-code endpoints. Rows expire via TTL.
+  # Failed-login counters and locks, per address and global (src/auth/login-limiter.mjs).
+  # Addresses are stored as hashes, and every row expires via TTL within a few hours.
   LoginAttemptsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -194,6 +200,10 @@ Resources:
         HeadersConfig:
           HeaderBehavior: whitelist
           Headers:
+            # The visitor's real IP and port, for the per-address login limit. API Gateway
+            # only sees CloudFront; the backend believes this header only alongside the
+            # origin secret (src/auth/client-address.mjs).
+            - CloudFront-Viewer-Address
             - Origin
             - Access-Control-Request-Headers
             - Access-Control-Request-Method
@@ -570,6 +580,7 @@ Resources:
         Variables:
           DEVICES_TABLE: !Ref DevicesTable
           LOGIN_ATTEMPTS_TABLE: !Ref LoginAttemptsTable
+          LOGIN_IP_FAILURES_PER_HOUR: !Ref LoginIpFailuresPerHour
           LOGIN_GLOBAL_FAILURES_PER_HOUR: !Ref LoginGlobalFailuresPerHour
           CLOUDFRONT_PRIVATE_KEY_SECRET_ARN: !Ref CloudFrontPrivateKeySecretArn
           CLOUDFRONT_KEY_PAIR_ID: !Ref ProtectedReadPublicKey

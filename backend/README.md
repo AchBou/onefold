@@ -211,11 +211,14 @@ The protected distribution now reads both frontend assets and media directly fro
 
 ### Access passphrase and login limits
 
-Both `POST /auth/session` (web) and `POST /auth/mobile/session` (mobile) go through a login limiter backed by the stack's `LoginAttemptsTable`:
+`POST /auth/session` (web), `POST /auth/mobile/session` (phone) and `POST /auth/devices` (pairing) all go through one login limiter (`src/auth/login-limiter.mjs`), backed by the stack's `LoginAttemptsTable`. It counts wrong passphrases at two levels:
 
-- After `LoginGlobalFailuresPerHour` wrong codes (from anyone) in a clock hour, every login pauses for 1 hour and a `LOGIN_GLOBAL_LOCK` warning is logged.
+- **Per address:** after `LoginIpFailuresPerHour` (default 10) wrong passphrases from one address in a clock hour, that address pauses for 1 hour and a `LOGIN_ADDRESS_LOCK` warning is logged. Everyone else can still log in. IPv6 addresses count by their /64 network, because one home or phone usually holds a whole /64.
+- **Global backstop:** after `LoginGlobalFailuresPerHour` (default 100) wrong passphrases from all addresses together, every login pauses for 1 hour and a `LOGIN_GLOBAL_LOCK` warning is logged. It catches guessing spread over many addresses; it is set high because it locks the owner out too.
 - If the limiter table cannot be reached, logins are refused (fail closed).
-- There is no per-IP tracking on purpose: the site sits behind Cloudflare, so the IP the backend sees is a Cloudflare proxy, not the visitor.
+- `npm run unlock-logins` clears every counter and lock.
+
+How the address is found (`src/auth/client-address.mjs`): calls straight to API Gateway use its `sourceIp`. Website calls come through CloudFront, which sends the visitor's address in `CloudFront-Viewer-Address`; that header is believed only on requests that also carry the CloudFront origin secret, so it cannot be forged by calling API Gateway directly. Addresses are stored as hashes, never as raw IPs, and the rows expire within a few hours.
 
 The passphrase is case-insensitive and ignores extra spaces. Four or more random words are recommended.
 

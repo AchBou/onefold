@@ -17,7 +17,7 @@ export const createMobileSessionHandler = defineRoute({
   failureMessage: 'Login is temporarily unavailable. Try again later.',
   async handle({ event }) {
     const body = parseJsonBody(event);
-    const login = await attemptLogin(body?.code);
+    const login = await attemptLogin(body?.code, event);
 
     switch (login.status) {
       case 'ok':

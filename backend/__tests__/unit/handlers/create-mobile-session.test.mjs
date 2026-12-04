@@ -42,7 +42,7 @@ describe('Test createMobileSessionHandler', () => {
       code: 'unauthorized',
       message: 'Unauthorized'
     });
-    expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(1);
+    expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(2); // per-address and global counters
   });
 
   it('should return 429 without checking the code while locked', async () => {

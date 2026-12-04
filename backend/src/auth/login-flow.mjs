@@ -1,9 +1,13 @@
 import { verifyAccessCode } from './access-code.mjs';
+import { clientKeyFor } from './client-address.mjs';
 import { checkLoginAllowed, recordLoginFailure } from './login-limiter.mjs';
 
 /**
  * Shared login sequence for the web and mobile session handlers:
- * limiter check -> code check -> record a failure.
+ * find the caller's address -> limiter check -> code check -> record a failure.
+ *
+ * @param {string} code the passphrase the person typed
+ * @param {object} event the API Gateway event, used to find the caller's address
  *
  * Returns one of:
  *   { status: 'ok' }
@@ -11,10 +15,12 @@ import { checkLoginAllowed, recordLoginFailure } from './login-limiter.mjs';
  *   { status: 'locked', retryAfterSeconds }
  *   { status: 'unavailable' }   limiter or secret lookup failed; never lets the attempt through
  */
-export async function attemptLogin(code) {
+export async function attemptLogin(code, event) {
+  let clientKey;
   let gate;
   try {
-    gate = await checkLoginAllowed();
+    clientKey = await clientKeyFor(event);
+    gate = await checkLoginAllowed(clientKey);
   } catch (error) {
     console.error('Login limiter check failed; refusing login', { error });
     return { status: 'unavailable' };
@@ -34,7 +40,7 @@ export async function attemptLogin(code) {
 
   if (!valid) {
     try {
-      await recordLoginFailure();
+      await recordLoginFailure(clientKey);
     } catch (error) {
       console.error('Failed to record login failure', { error });
     }

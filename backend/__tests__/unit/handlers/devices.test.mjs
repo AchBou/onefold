@@ -57,7 +57,7 @@ describe('device pairing and management', () => {
       const result = await pair({ code: 'wrong', name: 'Office PC' });
 
       expect(result.statusCode).toBe(401);
-      expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(1);
+      expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(2); // per-address and global counters
       expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
     });
 

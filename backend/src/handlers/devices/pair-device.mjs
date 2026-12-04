@@ -48,7 +48,7 @@ export const pairDeviceHandler = defineRoute({
       return badRequest(`Give the device a name of 1 to ${MAX_NAME_LENGTH} characters`, event);
     }
 
-    const login = await attemptLogin(body.code);
+    const login = await attemptLogin(body.code, event);
     if (login.status === 'locked') {
       return tooManyRequests(login.retryAfterSeconds, event);
     }
