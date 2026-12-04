@@ -20,7 +20,7 @@ import { findMissingAssets } from '../../items/storage.mjs';
  *     }
  *
  * This answer is what lets the apps decide a local file is safe to delete, so it must be
- * exact (see apps/desktop/src/lib/functions/uploadSafety.js).
+ * exact (see apps/desktop/src/lib/uploader/uploadSafety.js).
  */
 export const getAssetIntegrityHandler = defineRoute({
   name: 'getAssetIntegrity',
