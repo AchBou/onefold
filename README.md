@@ -31,7 +31,7 @@ Implemented user-facing flows:
 - Web vault browse at `/browse` with cursor-based randomized infinite scroll
 - Web vault random item view at `/random`
 - Web vault single-item detail at `/image/[id]`
-- Mobile chooser-first home screen with explicit browse and upload modes
+- Mobile app that opens on Browse (shuffled grid, viewer over it) with an Add tab for uploads
 - Mobile duplicate-aware upload queue with retry, cancel, and repair behavior
 - Desktop folder watch flow with duplicate detection, repair, and manual thumbnail regeneration
 - Backend asset integrity endpoint for checking metadata, original, and thumbnail presence
