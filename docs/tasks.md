@@ -10,7 +10,7 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
    - [x] Owner-scoped keys: items keyed by `ownerId` + `id`, files under `u/<ownerId>/`, every caller carries its owner; one default owner for now
    - [x] Per-address login limits (IPv4, or IPv6 /64), with a higher global cap as a backstop; website visitors identified through CloudFront's viewer address
 3. **Self-host release**
-   - [ ] One-command deploy (SAM parameters with defaults, bucket created by the stack, secret bootstrap script)
+   - [x] One-command deploy: `npm run deploy` (every SAM parameter has a default, the stack creates its buckets, secrets bootstrapped by name, website uploaded, custom domain optional)
    - [ ] First-run onboarding in each client (vault URL, passphrase, pairing)
    - [ ] Export everything: one-click full download, so leaving Onefold is always possible
    - [ ] Space freed counter, in total and per device

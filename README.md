@@ -48,7 +48,20 @@ docs/
 
 Legacy backend folders and older local scripts have been removed in favor of the current `backend/`, `apps/mobile/`, and `apps/desktop/` structure.
 
+## Deploy Your Own Vault
+
+You need an AWS account, the AWS SAM CLI, Node.js 22 and AWS credentials (`aws configure`).
+
+```bash
+cd backend
+npm install
+npm run deploy
+```
+
+It asks for a region and the passphrase that will open your vault, creates everything in your account (storage, database, API, website), and prints your vault's address and the API URL to put in the desktop and phone apps. Running it again updates the vault and keeps your data. See [backend/README.md](backend/README.md#deployment) for options such as your own domain.
+
 ## Quick Start
+
 
 Frontend:
 
@@ -102,13 +115,7 @@ Mobile private config (`apps/mobile/mobile.private.json`), no keys:
 
 - `apiBaseUrl`
 
-Backend runtime env or SAM parameters:
-
-- `LOOKUP_TABLE`
-- `BUCKET_NAME`
-- `BUCKET_REGION`
-- `CORS_ALLOWED_ORIGINS`
-- `APP_SECRETS_SECRET_ARN`: the origin secret, mobile token secret and passphrase hash are read from this Secrets Manager secret at runtime (see `backend/README.md`)
+Backend: every SAM parameter has a default. The stack creates its own buckets and tables and reads its secrets from Secrets Manager by name (`<stack>/app-secrets`, see `backend/README.md`).
 
 ## Verification
 

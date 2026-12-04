@@ -52,7 +52,7 @@ cd functions  # or cd serverless
 sam build
 
 # Deploy the application
-sam deploy --guided
+npm run deploy      # secrets, sam deploy and the website, in one go
 ```
 
 #### Local Testing:

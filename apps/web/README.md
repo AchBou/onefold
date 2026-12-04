@@ -52,6 +52,8 @@ The frontend treats `cursor` as opaque and passes it back unchanged on subsequen
 
 ## Deployment
 
+`npm run deploy` in `backend/` builds this app and uploads it with the rest of the vault. To redeploy the website on every push instead, use the GitHub Actions workflow below.
+
 The GitHub Actions workflow at `.github/workflows/web-deploy.yml` builds `apps/web/`, uploads the static output to S3, and invalidates CloudFront.
 
 Configure these GitHub Actions repository variables:
@@ -67,6 +69,7 @@ The workflow uses GitHub Actions OIDC to assume the AWS role referenced by `FRON
 
 If you deploy the protected unified CloudFront distribution from the SAM stack, set:
 
+- `FRONTEND_S3_BUCKET` to the stack output `FrontendBucketName`
 - `FRONTEND_CLOUDFRONT_DISTRIBUTION_ID` to the stack output `ProtectedReadDistributionId`
 
 Unauthenticated visitors are served `/access`. The form posts the shared code to `/auth/session`; the auth Lambda sets CloudFront signed cookies and redirects back into the app.

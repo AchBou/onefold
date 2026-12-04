@@ -64,7 +64,7 @@ npm install
 npm run test
 npm run build       # sam build via npm, so SAM finds the project's esbuild
 sam local start-api
-sam deploy --guided
+npm run deploy      # secrets, sam deploy and the website, in one go
 ```
 
 ## Current Runtime Contracts
@@ -73,14 +73,15 @@ sam deploy --guided
 - Everything belongs to an owner (`backend/src/config/owners.mjs`; one default owner, `owner`, for now). The SAM stack owns the DynamoDB items table: key `ownerId` (partition) + `id` (sort, the content hash), and `OwnerStatusIndex` on `ownerId` + `status` for browse and the Deleted view. Every caller carries an `ownerId` and every read or write passes it.
 - Original files live at S3/CloudFront path `u/<ownerId>/files/<hash>.<ext>`, thumbnails at `u/<ownerId>/thumbnails/thumbnail-<hash>.jpeg`. Only `backend/src/items/storage.mjs` builds these keys: the website gets `fileKey`/`thumbnailKey` in API answers (falling back to the old `files/` layout for answers without them), and the apps get signed URLs. API answers never include `ownerId`.
 - The frontend defaults to same-origin `/api` and `/` for API and media paths. `PUBLIC_API_BASE_URL` and `PUBLIC_CLOUDFRONT_BASE_URL` are optional overrides for non-standard deployments.
-- The serverless app requires `LOOKUP_TABLE`, `BUCKET_NAME`, `BUCKET_REGION`, and `CORS_ALLOWED_ORIGINS` from runtime env or SAM parameters. Secrets (origin secret, mobile token secret, passphrase hash) are read at runtime from the Secrets Manager secret in `APP_SECRETS_SECRET_ARN` via `src/lib/app-secrets.mjs`; do not reintroduce `{{resolve:secretsmanager}}` env vars on Lambdas.
+- The serverless app requires `LOOKUP_TABLE`, `BUCKET_NAME`, `BUCKET_REGION`, and `CORS_ALLOWED_ORIGINS` at runtime; the stack sets them from its own resources. Secrets (origin secret, mobile token secret, passphrase hash) are read at runtime from the Secrets Manager secret named in `APP_SECRETS_SECRET_ARN` (`<stack>/app-secrets`) via `src/config/app-secrets.mjs`; do not reintroduce `{{resolve:secretsmanager}}` env vars on Lambdas.
+- Self-hosting: every `template.yaml` parameter has a default and the template holds nothing from one person's account (a unit test checks both). The stack creates its buckets and tables; secrets are found by name and created by `scripts/bootstrap-secrets.mjs`. `npm run deploy` (`scripts/deploy.mjs`) runs bootstrap, `sam deploy` and the website upload. Keep new settings optional with a sensible default.
 - The mobile app requires only `apiBaseUrl` in `mobile.private.json`. It holds no API key: browse and upload both use the bearer session from the passphrase login, and the upload queue pauses while the vault is locked.
 - Upload, metadata, and integrity routes accept a paired device token or a mobile session token. Tags, delete, restore and device management need a paired device. Desktop PCs pair once with the passphrase (`POST /auth/devices`) and keep their own token (`apps/desktop/src/lib/vault/deviceSession.svelte.js`); there is no shared write key.
 - Items may carry `tags` (a sorted list of lowercase strings, rules in `src/lib/tags.mjs`, mirrored in the desktop `src/lib/tags/tagRules.js`). Tagging is desktop-only: `PATCH /api/assets/{id}/tags` and tags on `POST /api` need a paired device. Browse routes accept `tags=a,b` (items with all of them) or `untagged=1`. `GET /api/mobile/tags` and `GET /api/desktop/tags` list tags with counts; `GET /api/desktop/browse/random` feeds the desktop Watch tab. The phone only shows and filters tags.
 - Presigned uploads of originals carry `x-amz-checksum-sha256` derived from the id, so S3 rejects bodies that do not hash to their id. Clients must send the headers returned by `/api/uploads/sign`.
 - The desktop uploader requires only `VITE_API_BASE_URL`; it pairs on first launch. Its window runs under a CSP (`app.security.csp` in `tauri.conf.json`): media may only come from the app, local files through the asset protocol, `blob:` and `https://*.amazonaws.com`, and network calls go through the Tauri HTTP plugin. Add a source there before loading media from anywhere new.
 - On Windows, the desktop uploader fetches `src-tauri/binaries/ffmpeg.exe` on demand via `npm run ffmpeg:ensure`. `npm run tauri -- dev` and `npm run tauri -- build` run that step automatically. On non-Windows, the ensure script is a no-op and the Rust command falls back to `ffmpeg` on `PATH`.
-- The upload bucket is configured per environment through `BUCKET_NAME`/`BucketName` in `us-west-2`; browser uploads require S3 bucket CORS for `http://localhost:1420`.
+- The upload bucket is created by the stack in its region (versioned, old versions kept 30 days); its CORS allows `http://localhost:1420` and `:5173` for browser development only.
 
 ## Environment And AWS Notes
 

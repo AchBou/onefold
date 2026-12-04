@@ -27,66 +27,12 @@ Security and distribution notes:
 
 ## S3
 
-The image bucket is external to the SAM stack, so bucket policy and object-level IAM role permissions must be managed in AWS. The DynamoDB metadata table is managed by the SAM stack.
+The stack creates and owns both buckets (`template.yaml`):
 
-Configured bucket:
+- **Upload bucket** (originals and thumbnails under `u/<ownerId>/`): public access blocked, objects owned by the bucket owner, encrypted at rest, versioned with old versions kept 30 days (the Deleted view restores from them), kept when the stack is deleted. Its policy denies any request not made over HTTPS and lets only this stack's CloudFront distribution read `u/*`.
+- **Website bucket**: public access blocked; only the distribution reads it.
 
-```text
-Set this per environment with the SAM `BucketName` parameter or local `BUCKET_NAME` env value.
-```
-
-Current bucket region:
-
-```text
-us-west-2
-```
-
-Required bucket CORS for local development:
-
-```json
-{
-  "CORSRules": [
-    {
-      "AllowedOrigins": [
-        "http://localhost:1420",
-        "http://localhost:5173"
-      ],
-      "AllowedMethods": [
-        "PUT",
-        "GET",
-        "HEAD"
-      ],
-      "AllowedHeaders": [
-        "content-type"
-      ],
-      "ExposeHeaders": [
-        "ETag"
-      ],
-      "MaxAgeSeconds": 3000
-    }
-  ]
-}
-```
-
-The same configuration is stored in `docs/aws/upload-bucket-cors.json`. Add production web or mobile web origins explicitly; do not use `*` for upload origins. Native mobile clients are not browser-CORS constrained, but any WebView or hosted mobile web uploader origin must be listed.
-
-Apply or inspect the current CORS config without hardcoding the bucket name:
-
-```bash
-export UPLOAD_BUCKET_NAME=your-upload-bucket-name
-aws s3api get-bucket-cors --bucket "$UPLOAD_BUCKET_NAME"
-aws s3api put-bucket-cors --bucket "$UPLOAD_BUCKET_NAME" --cors-configuration file://docs/aws/upload-bucket-cors.json
-```
-
-Recommended bucket public access settings:
-
-```bash
-aws s3api put-public-access-block \
-  --bucket "$UPLOAD_BUCKET_NAME" \
-  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-```
-
-The baseline bucket policy in `docs/aws/upload-bucket-policy-baseline.json` denies non-TLS S3 access. Merge it with any existing CloudFront OAC/OAI read policy instead of replacing a live bucket policy blindly.
+Upload CORS is limited to `http://localhost:1420` and `http://localhost:5173`, for trying the apps in a browser during development. The desktop and phone apps send requests natively, so they need no CORS entry; do not add `*`.
 
 The stack defines three Lambda roles (see `template.yaml`):
 
