@@ -168,7 +168,7 @@ async function main() {
   console.log(`Your vault:  ${outputs.VaultUrl}`);
   console.log('\nConnect the apps to it:');
   console.log(`  Desktop  type ${outputs.VaultUrl} on the app's first screen`);
-  console.log(`  Phone    apps/mobile/mobile.private.json   "apiBaseUrl": "${outputs.VaultApiUrl}"`);
+  console.log(`  Phone    type ${outputs.VaultUrl} on the app's first screen`);
   console.log('\nChange the passphrase any time with: npm run set-access-code');
 }
 
