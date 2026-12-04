@@ -42,7 +42,7 @@ Content-Type: application/json
 Failures:
 
 - `401` wrong passphrase
-- `429` logins paused after too many wrong attempts (from anyone); `Retry-After` gives the seconds left
+- `429` logins paused after too many wrong attempts from this address (or, rarely, from everyone); `Retry-After` gives the seconds left
 - `503` the login limiter is unavailable, so logins fail closed
 
 ## GET `/mobile/browse/random`

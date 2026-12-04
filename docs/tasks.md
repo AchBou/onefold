@@ -8,7 +8,7 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
 2. **Security groundwork**
    - [x] Per-device tokens from pairing a device with the vault, replacing the shared desktop key (desktop pairs on first launch; Devices panel lists and removes PCs)
    - [x] Owner-scoped keys: items keyed by `ownerId` + `id`, files under `u/<ownerId>/`, every caller carries its owner; one default owner for now
-   - [ ] Review the passphrase and lockout model for self-hosters (per-IP limits, not only global)
+   - [x] Per-address login limits (IPv4, or IPv6 /64), with a higher global cap as a backstop; website visitors identified through CloudFront's viewer address
 3. **Self-host release**
    - [ ] One-command deploy (SAM parameters with defaults, bucket created by the stack, secret bootstrap script)
    - [ ] First-run onboarding in each client (vault URL, passphrase, pairing)
@@ -105,7 +105,7 @@ No duplicates on devices:
 
 Security and operations:
 
-- [x] Rate-limited passphrase logins with a global lockout
+- [x] Rate-limited passphrase logins: per address, plus a global backstop
 - [x] Desktop window CSP limiting scripts, media and network sources
 - [x] Lockfiles tracked; CI runs check and unit tests before every website deploy
 - [x] Backups: upload bucket versioning (deleted or replaced files kept 30 days), point-in-time recovery and deletion protection on the metadata table

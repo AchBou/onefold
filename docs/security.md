@@ -3,7 +3,7 @@
 ## API
 
 - Everything sits behind one passphrase. The web gets CloudFront signed cookies from `POST /auth/session`; the mobile app gets a 1-hour bearer token from `POST /auth/mobile/session`. Only an scrypt hash of the passphrase is stored.
-- Wrong passphrases are counted across everyone: after `LoginGlobalFailuresPerHour` (default 20) in an hour, all logins pause for an hour. `npm run unlock-logins` clears it.
+- Wrong passphrases are counted per address and globally. One address that reaches `LoginIpFailuresPerHour` (default 10) in an hour pauses for an hour on its own; all addresses together reaching `LoginGlobalFailuresPerHour` (default 100) pause every login for an hour. Website visitors are identified by CloudFront's `CloudFront-Viewer-Address`, trusted only alongside the origin secret; addresses are stored hashed. `npm run unlock-logins` clears every lock.
 - Web read routes only answer requests that carry CloudFront's origin secret header, so the raw `execute-api` URL is useless on its own.
 - Each desktop PC pairs once with the passphrase (`POST /auth/devices`) and gets its own random token. Only its SHA-256 is stored (Devices table), and any paired PC can remove another from the Devices panel, which signs it out at once. Upload routes (sign upload, register, integrity) accept a paired device or a phone session; tags, delete, restore and device management need a paired device. The access rules are one table in `backend/src/auth/access.mjs`. No app ships a key.
 - Every secret lives in one Secrets Manager secret that the Lambdas read at runtime (cached for a minute), so none appear in the Lambda console and rotating one needs no deploy. CloudFront's copy of the origin secret is the exception: it is resolved at deploy time.
