@@ -4,14 +4,15 @@ Private Capacitor + SvelteKit mobile client for browsing and uploading Onefold m
 
 ## Current UX
 
-- Users enter the vault passphrase before anything private is shown or uploaded.
+- On first launch the app asks **Which vault?**: the address `npm run deploy` printed. It checks the address with `GET /auth/vault` before saving it on the phone.
+- Users enter the vault passphrase before anything private is shown or uploaded. The unlock screen shows the vault and a **Change** button; switching empties the upload list (the files stay on the phone).
 - After unlocking, the app opens on **Browse**: tag chips over a shuffled 3-column grid that loads more as you scroll.
 - **Add** (the other tab) picks files and shows the upload queue. The app opens on Add instead when uploads were interrupted, so you see them pick up again.
 - Items open in a full-screen viewer over the grid; swipe moves through the grid, the phone's Back button closes it where you left off. A saved upload's Open button shows it in the same viewer.
 
 ## Implemented MVP
 
-- Private build-time config from `mobile.private.json`.
+- Vault address typed on first launch; optional build-time default from `mobile.private.json`.
 - Shared-code unlock flow backed by `POST /auth/mobile/session`.
 - Browse and Add tabs on one page.
 - Randomized browse feed backed by authenticated `GET /api/mobile/browse/random`.
@@ -42,31 +43,21 @@ Views live in `src/lib/components/` and only display props and report taps. Pure
 
 The Android plugin keeps WebM thumbnailing out of browser/video-canvas capture on mobile. It currently uses Android `MediaMetadataRetriever` instead of bundling ffmpeg, which avoids introducing an unreviewed binary and license surface. If strict ffmpeg parity is required later, keep the same `OnefoldMedia.createVideoThumbnail` bridge and replace the plugin internals after the ffmpeg licensing decision.
 
-## Private Config
+## Vault Address
 
-Tracked example:
+Nothing has to be configured before building. The app asks for the vault address on its first screen and keeps it on the phone (`src/lib/vault/vaultAddress.svelte.js`).
 
-```text
-mobile.private.example.json
-```
-
-Create the real private file at:
-
-```text
-mobile.private.json
-```
-
-Expected shape:
+For development you can build a starting address into the app, so you do not type it on every fresh install. Copy `mobile.private.example.json` to `mobile.private.json` (git-ignored):
 
 ```json
 {
-  "apiBaseUrl": "https://your-api-id.execute-api.your-region.amazonaws.com/api"
+  "apiBaseUrl": "https://vault.example.com"
 }
 ```
 
 The app holds no API key. Browsing and uploading both use the session from the passphrase login, so the APK contains nothing that grants access on its own. While the vault is locked, the upload queue pauses and resumes after you unlock.
 
-`npm run dev`, `npm run build`, and `npm run cap:sync` generate `src/lib/generated/privateConfig.js` from that private file before starting.
+`npm run dev`, `npm run build`, and `npm run cap:sync` generate `src/lib/generated/privateConfig.js` from that file before starting (with an empty address when there is none).
 
 The app now expects the user to enter the shared access code on first launch or after the 1-hour mobile read session expires. After unlock, read requests carry a short-lived bearer token and the backend returns signed media URLs instead of relying on a public asset base URL.
 

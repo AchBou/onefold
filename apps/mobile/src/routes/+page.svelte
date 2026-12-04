@@ -1,6 +1,7 @@
 <script>
   // The phone app's only page. It puts the pieces together:
   //
+  //   vaultAddress  which vault this phone uses, asked on first launch         (lib/vault)
   //   VaultSession  unlock screen, and locking again after the app was away   (lib/stores)
   //   BrowseFeed    the shuffled grid on the Browse tab                        (lib/stores)
   //   UploadQueue   the upload list on the Add tab                             (lib/stores)
@@ -16,19 +17,25 @@
   import MediaViewer from '$lib/components/MediaViewer.svelte';
   import ReadAccessGate from '$lib/components/ReadAccessGate.svelte';
   import UploadView from '$lib/components/UploadView.svelte';
+  import VaultAddressGate from '$lib/components/VaultAddressGate.svelte';
   import { fetchItemById, isUnauthorizedError } from '$lib/mobile/api.js';
   import { allowNextBackground, onAppLock, startAppLock } from '$lib/mobile/appLock.js';
   import { setBrowseFilter, toggleBrowseTag } from '$lib/mobile/browseFilter.js';
   import { createMediaView } from '$lib/mobile/items.js';
+  import { clearReadSession } from '$lib/mobile/readSession.js';
   import { pickNativeMedia } from '$lib/mobile/media.js';
   import { BrowseFeed } from '$lib/stores/browseFeed.svelte.js';
   import { UploadQueue } from '$lib/stores/uploadQueue.svelte.js';
   import { VaultSession } from '$lib/stores/vaultSession.svelte.js';
+  import { forgetVaultAddress, vaultAddress, vaultHost } from '$lib/vault/vaultAddress.svelte.js';
 
   const ACCEPTED_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.webm,.mp4,image/*,video/webm,video/mp4';
   const EXPIRED_MESSAGE = 'Your access session expired. Enter the code again.';
 
   // ---- 1. State ----
+
+  // A session only means something together with its vault.
+  if (!vaultAddress.origin) clearReadSession();
 
   const session = new VaultSession({
     onUnlock: () => {
@@ -158,6 +165,23 @@
     event.currentTarget.value = '';
   }
 
+  /**
+   * "Change" on the unlock screen: forget this vault and go back to the first screen.
+   * The upload list belongs to the old vault, so it is emptied; files stay on the phone.
+   */
+  function useAnotherVault() {
+    const notSaved = uploads.activeCount + uploads.failedCount;
+    if (notSaved > 0) {
+      const question = notSaved === 1
+        ? '1 file is not saved to this vault yet. Switching takes it off the upload list (it stays on your phone). Switch anyway?'
+        : `${notSaved} files are not saved to this vault yet. Switching takes them off the upload list (they stay on your phone). Switch anyway?`;
+      if (!confirm(question)) return;
+    }
+    uploads.clearAll();
+    session.lock('');
+    forgetVaultAddress();
+  }
+
   async function confirmDeleteAll() {
     showDeleteAllDialog = false;
     await uploads.deleteAllFromPhone();
@@ -216,15 +240,16 @@
   </header>
 
   <main class="shell">
-    {#if !session.unlocked}
+    {#if !vaultAddress.origin}
+      <VaultAddressGate />
+    {:else if !session.unlocked}
       <ReadAccessGate
         bind:code={session.code}
         busy={session.submitting}
         error={session.error}
-        title="Unlock Onefold"
-        copy="Enter the shared access code before browsing or opening saved media on this device."
-        submitLabel="Unlock"
+        vaultHost={vaultHost()}
         onSubmit={() => session.unlock()}
+        onChangeVault={useAnotherVault}
       />
     {:else if tab === 'upload'}
       <div class="vault-view">

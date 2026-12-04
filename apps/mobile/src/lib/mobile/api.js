@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { buildApiUrl, buildServiceUrl } from '$lib/config/privateConfig.js';
+import { buildApiUrl, buildAuthUrl } from '$lib/vault/vaultAddress.svelte.js';
 import { getReadAccessToken } from '$lib/mobile/readSession.js';
 
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -166,7 +166,7 @@ export function describeAccessError(error, fallback = 'Could not unlock the app'
 }
 
 export function createMobileReadSession(code, { signal = null } = {}) {
-  return requestJson(buildServiceUrl('/auth/mobile/session'), {
+  return requestJson(buildAuthUrl('/mobile/session'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'

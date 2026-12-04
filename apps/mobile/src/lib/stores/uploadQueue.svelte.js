@@ -236,6 +236,21 @@ export class UploadQueue {
     this.#setItems(this.items.filter((item) => item.localId !== localId));
   }
 
+  /**
+   * Empties the list, for switching to another vault: the rows belong to the old one. Uploads
+   * in progress stop. Nothing is deleted from the phone.
+   */
+  clearAll() {
+    for (const row of this.items) {
+      row.controller?.abort();
+      if (row.previewUrl) {
+        URL.revokeObjectURL(row.previewUrl);
+      }
+    }
+    this.#setItems([]);
+    this.showList = false;
+  }
+
   /** Copies a row's file name, and shows "Copied" on it for a moment. */
   async copyName(row) {
     try {
