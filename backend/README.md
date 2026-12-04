@@ -90,55 +90,44 @@ Current data contracts:
 
 Use `env.example.json` as the starting point for local SAM environment values.
 
-Required runtime env:
+Required runtime env (the stack sets these on each function):
 
 - `LOOKUP_TABLE`
 - `DEVICES_TABLE`
 - `BUCKET_NAME`
 - `BUCKET_REGION`
 - `CORS_ALLOWED_ORIGINS`
-- `APP_SECRETS_SECRET_ARN` (deployed). Without it, local runs and tests read `READ_ORIGIN_SECRET`, `MOBILE_READ_TOKEN_SECRET` and `READ_ACCESS_CODE(_HASH)` from env instead.
+- `APP_SECRETS_SECRET_ARN` (deployed: the app secret's name, `<stack>/app-secrets`). Without it, local runs and tests read `READ_ORIGIN_SECRET`, `MOBILE_READ_TOKEN_SECRET` and `READ_ACCESS_CODE(_HASH)` from env instead.
 
-Matching SAM parameters:
+SAM parameters, all optional:
 
-- `LookupTableName`
-- `FrontendBucketName`
-- `BucketName`
-- `BucketRegion`
-- `AppSecretsSecretArn`
-- `MobileReadTokenTtlSeconds`
-- `MobileSignedUrlTtlSeconds`
-- `CloudFrontPublicKeyParameterName`
-- `CloudFrontPrivateKeySecretArn`
-- `AccessCookieTtlSeconds`
-- `CloudFrontCookieResource`
-- `AllowedCorsOrigins`
-- `LoginGlobalFailuresPerHour` (default `20`)
+- `DomainName` and `CertificateArn`: your own hostname and an ACM certificate for it in us-east-1. Leave both empty to use the distribution's `https://<id>.cloudfront.net` address.
+- `AccessCookieTtlSeconds` (default `3600`), `MobileReadTokenTtlSeconds` (default `3600`), `MobileSignedUrlTtlSeconds` (default `900`)
+- `LoginIpFailuresPerHour` (default `10`), `LoginGlobalFailuresPerHour` (default `100`)
+- `AllowedCorsOrigins`: only local development needs these; the website is same-origin and the apps send requests natively
+
+What the stack creates and owns:
+
+- The upload bucket (originals and thumbnails): versioned, old versions kept 30 days, public access blocked, HTTPS only, kept if the stack is deleted
+- The website bucket, read only by the CloudFront distribution
+- The items table (`<stack>-items`, key `ownerId` + `id`, `OwnerStatusIndex`), the devices table and the login-attempts table
+- The CloudFront distribution in front of the website, API and media, with its access-cookie key group
+
+What it expects by name (created by `npm run bootstrap-secrets`, which `npm run deploy` runs for you):
+
+- Secrets Manager `<stack>/app-secrets`, a JSON secret:
+  - `readAccessCodeHash`: scrypt hash of the passphrase (set or change it with `npm run set-access-code`)
+  - `readOriginSecret`: CloudFront sends it to the API, so web reads cannot be called on the raw `execute-api` hostname. CloudFront's copy is resolved at deploy time, so changing this field also needs a deploy.
+  - `mobileReadTokenSecret`: signs the short-lived phone sessions from `POST /auth/mobile/session`
+  - `readAccessCode`: legacy plaintext, only used while `readAccessCodeHash` is unset
+- Secrets Manager `<stack>/cloudfront-private-key`: PEM private key that signs the website's access cookies
+- SSM parameter `/<stack>/cloudfront-public-key`: the matching public key, which CloudFront uses to check them
 
 Notes:
 
-- The stack owns the DynamoDB metadata table.
-- The table key is `ownerId` + `id`. A table created with the older `id`-only key cannot be changed in place: deploy with a new `LookupTableName` and copy the items, adding `ownerId: "owner"`.
-- `OwnerStatusIndex` is required for browse, random, tags and the Deleted view.
-- If a table with the target name already exists outside CloudFormation, import it or deploy with a new name.
-- `FrontendBucketName` is the private S3 bucket that stores the built frontend assets. S3 website hosting is not required.
-- `BucketName` is now both the upload target and the protected media origin behind CloudFront OAC.
-- `AppSecretsSecretArn` points to a Secrets Manager JSON secret with these fields:
-  - `readAccessCodeHash` (set with `npm run set-access-code`)
-  - `readAccessCode` (legacy plaintext; only used while `readAccessCodeHash` is unset)
-  - `readOriginSecret`
-  - `mobileReadTokenSecret`
-- Lambdas read every field of this secret at runtime (cached 1 minute), so values never appear in the Lambda console and changing one needs no deploy: it is live within a minute.
-- `readAccessCodeHash` is an scrypt hash of the passphrase users enter on the web access page and the mobile unlock screen.
+- Lambdas read the app secret at runtime (cached 1 minute), so values never appear in the Lambda console and changing one needs no deploy.
 - There is no shared desktop key. Each PC pairs with the passphrase and gets its own token; remove a lost PC from the Devices panel of any other paired PC (or delete its row in the Devices table).
-- `readOriginSecret` is injected by CloudFront into the raw API origin so the web read routes cannot be called directly on the `execute-api` hostname. CloudFront's copy is resolved at deploy time, so rotating this one field also needs a deploy that changes the distribution; until then web reads fail.
-- `mobileReadTokenSecret` signs the short-lived bearer tokens returned by `POST /auth/mobile/session`.
-- `MobileReadTokenTtlSeconds` defaults to `3600` seconds, which keeps a successful mobile session for 1 hour. Sessions are kept short on purpose: this is a private vault, so the limit bounds what an unattended device exposes.
-- `MobileSignedUrlTtlSeconds` defaults to `900` seconds, which keeps mobile media URLs valid for 15 minutes before the app refreshes them with another authenticated read request.
-- `CloudFrontPublicKeyParameterName` points to an SSM parameter containing the PEM public key CloudFront uses to verify signed cookies.
-- `CloudFrontPrivateKeySecretArn` points to a Secrets Manager secret containing the matching PEM private key.
-- `AccessCookieTtlSeconds` defaults to `3600` seconds, which keeps a successful web session for 1 hour.
-- `CloudFrontCookieResource` defaults to `https://*/*` to avoid deployment ordering problems. After deployment, you can restrict it to the protected distribution domain and redeploy.
+- Sessions are short on purpose (1 hour): this is a private vault, so the limit bounds what an unattended device exposes. Phone media URLs last 15 minutes before the app refreshes them.
 
 ## Local Development
 
@@ -167,47 +156,36 @@ The local API uses the handler environment mappings in `env.json` or another SAM
 
 ## Deployment
 
-First deploy:
+You need the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html), Node.js 22, and AWS credentials for your account (for example `aws configure`). Then:
 
 ```bash
-npm run build
-sam deploy --guided
+cd backend
+npm install
+npm run deploy
 ```
 
-Subsequent deploys:
+`npm run deploy` (`scripts/deploy.mjs`):
+
+1. **Secrets.** Creates the passphrase hash and signing keys if they are missing (`scripts/bootstrap-secrets.mjs`). The first run asks for the passphrase; later runs keep everything.
+2. **Backend.** Runs `sam build` and `sam deploy` for the stack (default name `onefold`). The first deploy takes 5 to 15 minutes, mostly for CloudFront.
+3. **Website.** Builds `apps/web`, uploads it to the stack's website bucket, and refreshes CloudFront.
+
+It ends by printing your vault's address and the API URL for the desktop and phone apps. The first run asks for a region and saves it with the stack name in `samconfig.toml` (git-ignored), so later commands find the stack without flags.
+
+Options: `--stack <name>`, `--region <region>`, `--domain <hostname> --certificate <arn>` for your own hostname, and `--skip-web` to deploy only the backend. From PowerShell, npm may swallow `--`; run `node ./scripts/deploy.mjs --flag` directly instead.
+
+Running it again updates the vault in place and keeps its files, items, passphrase and paired devices.
+
+Faster paths once the stack exists:
 
 ```bash
-npm run sam:deploy
+npm run sam:deploy   # backend only, same as deploy step 2
+npm run sam:sync     # Lambda code only, no template changes
 ```
 
-For Lambda handler-only changes, use the faster code sync path instead of rebuilding and deploying the whole CloudFormation stack:
+`sam:sync` updates deployed Lambda code without applying template changes and puts shared dependencies in a layer to reduce repeated uploads. Use a full deploy after changing `template.yaml`, parameters, IAM policies, API routes, environment variables or CloudFront resources.
 
-```bash
-npm run sam:sync
-```
-
-`sam:sync` updates deployed Lambda code without applying template changes and puts shared dependencies in a layer to reduce repeated uploads. Use the full `sam:deploy` command after changing `template.yaml`, SAM parameters, IAM policies, API routes, environment variables, or CloudFront resources. The stack must already exist before `sam:sync` can be used.
-
-The template outputs the deployed API base URL. Clients should use that URL with the `/api` suffix.
-
-For the static web vault, prefer these outputs from the protected CloudFront distribution:
-
-- `ProtectedReadBaseUrl`
-- `ProtectedReadApiBaseUrl`
-- `ProtectedReadMediaBaseUrl`
-- `ProtectedReadDistributionId`
-
-Point:
-
-- `apps/web/PUBLIC_API_BASE_URL` to `ProtectedReadApiBaseUrl`
-- `apps/web/PUBLIC_CLOUDFRONT_BASE_URL` to `ProtectedReadMediaBaseUrl`
-- the frontend deploy invalidation target to `ProtectedReadDistributionId`
-
-Users access the static site through `ProtectedReadBaseUrl`. If the frontend route request does not include the signed-cookie names, CloudFront redirects to `/access`; after a correct code submission, `/auth/session` sets signed cookies and redirects back into the app. The API and media paths enforce those signed cookies through CloudFront trusted key groups.
-
-The raw `execute-api` read routes are no longer anonymous. Browser reads only work when CloudFront injects `readOriginSecret` from the app secrets secret, and the mobile app must exchange the same shared code for a bearer token through `POST /auth/mobile/session`.
-
-The protected distribution now reads both frontend assets and media directly from private S3 buckets through Origin Access Control. Once the stack-managed media bucket policy is in place, older public CloudFront media distributions that point at the same bucket will stop serving `files/*` and `thumbnails/*`.
+Visitors open the `VaultUrl` output. Without the signed cookies CloudFront sends them to `/access`; a correct passphrase at `/auth/session` sets the cookies and redirects back into the app. The API and media paths require those cookies through CloudFront trusted key groups. The website and its media come from private buckets through Origin Access Control.
 
 ### Access passphrase and login limits
 
@@ -239,58 +217,7 @@ Locked yourself out? Clear every counter and lock:
 npm run unlock-logins
 ```
 
-Both scripts find the stack from `samconfig.toml` (`stack_name`, `region`) and use your AWS CLI credentials. Override with `--stack`, `--region`, `--secret-id`, or `--table`.
-
-### Access-code cookie keys
-
-Before deploying the protected read distribution, create an RSA key pair, store the private key in Secrets Manager, and store the public key in SSM Parameter Store:
-
-```bash
-openssl genrsa -out cloudfront-private-key.pem 2048
-openssl rsa -pubout -in cloudfront-private-key.pem -out cloudfront-public-key.pem
-aws secretsmanager create-secret --name onefold/cloudfront-private-key --secret-string file://cloudfront-private-key.pem
-aws ssm put-parameter --name /onefold/cloudfront-public-key --type String --value file://cloudfront-public-key.pem
-```
-
-Use:
-
-- `/onefold/cloudfront-public-key` as `CloudFrontPublicKeyParameterName`
-- the created secret ARN as `CloudFrontPrivateKeySecretArn`
-
-Create another Secrets Manager secret for the app auth values:
-
-```json
-{
-  "readAccessCodeHash": "set-with-npm-run-set-access-code",
-  "readOriginSecret": "replace-with-long-random-string",
-  "mobileReadTokenSecret": "replace-with-different-long-random-string"
-}
-```
-
-Use that secret ARN as `AppSecretsSecretArn`.
-
-### Frontend bucket policy
-
-The frontend bucket policy is managed by this stack and scoped to the protected distribution. It allows only CloudFront Origin Access Control to read the private frontend bucket:
-
-```json
-{
-  "Sid": "AllowProtectedReadDistribution",
-  "Effect": "Allow",
-  "Principal": {
-    "Service": "cloudfront.amazonaws.com"
-  },
-  "Action": "s3:GetObject",
-  "Resource": "arn:aws:s3:::onefold-web/*",
-  "Condition": {
-    "StringEquals": {
-      "AWS:SourceArn": "arn:aws:cloudfront::<account-id>:distribution/<distribution-id>"
-    }
-  }
-}
-```
-
-If the target bucket already has an unmanaged policy in a new environment, delete or import that policy before deploying this stack resource.
+Both scripts find the stack from `samconfig.toml` (`stack_name`, `region`, written by `npm run deploy`) and use your AWS credentials. Override with `--stack`, `--region`, `--secret-id`, or `--table`.
 
 ## Storage and Upload Rules
 

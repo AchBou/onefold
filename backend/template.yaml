@@ -4,27 +4,21 @@ Description: >-
 Transform:
 - AWS::Serverless-2016-10-31
 
+# Every parameter has a default, so `npm run deploy` (scripts/deploy.mjs) needs no answers
+# beyond the passphrase. The stack creates its own buckets and tables. It expects three
+# secrets named after the stack, which scripts/bootstrap-secrets.mjs creates:
+#   Secrets Manager  <stack>/app-secrets             passphrase hash and two random keys
+#   Secrets Manager  <stack>/cloudfront-private-key  signs the website's access cookies
+#   SSM parameter    /<stack>/cloudfront-public-key  lets CloudFront check those cookies
 Parameters:
-  LookupTableName:
+  DomainName:
     Type: String
-    Description: Name of the DynamoDB items table managed by this stack (key ownerId + id)
-    Default: onefold-items
-  FrontendBucketName:
+    Description: Optional. Your own hostname for the vault, e.g. vault.example.com. Leave empty to use the CloudFront address (https://<id>.cloudfront.net).
+    Default: ''
+  CertificateArn:
     Type: String
-    Description: Name of the frontend S3 bucket used as the protected CloudFront origin
-    Default: your-frontend-bucket-name
-  BucketName:
-    Type: String
-    Description: Existing S3 bucket used for full images and thumbnails
-    Default: your-upload-bucket-name
-  BucketRegion:
-    Type: String
-    Description: AWS region of the existing S3 bucket used for uploads
-    Default: us-west-2
-  AppSecretsSecretArn:
-    Type: String
-    Description: Secrets Manager secret ARN containing readAccessCodeHash (or readAccessCode), readOriginSecret and mobileReadTokenSecret JSON fields
-    NoEcho: true
+    Description: Needed only with DomainName. ARN of an ACM certificate in us-east-1 that covers DomainName.
+    Default: ''
   MobileReadTokenTtlSeconds:
     Type: Number
     Description: Number of seconds a mobile read session token remains valid
@@ -33,32 +27,13 @@ Parameters:
     Type: Number
     Description: Number of seconds signed media URLs returned to the mobile app remain valid
     Default: 900
-  CloudFrontPublicKeyParameterName:
-    Type: String
-    Description: SSM parameter name containing the PEM encoded RSA public key paired with the private key in Secrets Manager
-  CloudFrontPrivateKeySecretArn:
-    Type: String
-    Description: Secrets Manager secret ARN containing the RSA private key PEM used to sign CloudFront cookies
-    NoEcho: true
-  ProtectedReadAlias:
-    Type: String
-    Description: Custom hostname served by the protected CloudFront distribution
-    Default: vault.example.com
-  ProtectedReadAcmCertificateArn:
-    Type: String
-    Description: ACM certificate ARN in us-east-1 for the protected CloudFront hostname
-    Default: arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
   AccessCookieTtlSeconds:
     Type: Number
     Description: Number of seconds a successful access-code session remains valid
     Default: 3600
-  CloudFrontCookieResource:
-    Type: String
-    Description: CloudFront signed-cookie resource scope. Use https://*/* for first deploy, then restrict to your protected domain if desired.
-    Default: https://vault.example.com/*
   AllowedCorsOrigins:
     Type: String
-    Description: Comma-separated list of allowed CORS origins
+    Description: Comma-separated list of allowed CORS origins. Only local development needs these; the website is same-origin and the apps send requests natively.
     Default: http://localhost:5173,http://localhost:1420
   LoginIpFailuresPerHour:
     Type: Number
@@ -71,14 +46,85 @@ Parameters:
     Default: 100
     MinValue: 1
 
+Rules:
+  CertificateWithDomain:
+    RuleCondition: !Not [!Equals [!Ref DomainName, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CertificateArn, '']]
+        AssertDescription: CertificateArn is required with DomainName (an ACM certificate in us-east-1).
+
+Conditions:
+  HasCustomDomain: !Not [!Equals [!Ref DomainName, '']]
+
 Resources:
+  # Originals and thumbnails, under u/<ownerId>/files/ and u/<ownerId>/thumbnails/.
+  # Files leave the phone and PC after upload, so this bucket is the only copy: it is kept
+  # when the stack is deleted, and versioned so a deleted or replaced file can be restored
+  # for 30 days (the vault's Deleted view relies on this).
+  UploadBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: keep-old-versions-30-days
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+            ExpiredObjectDeleteMarker: true
+          - Id: drop-unfinished-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      # Only for local development in a browser; the apps upload natively.
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - http://localhost:1420
+              - http://localhost:5173
+            AllowedMethods: [PUT, GET, HEAD]
+            # The headers a signed upload sends (see /api/uploads/sign).
+            AllowedHeaders: [content-type, x-amz-checksum-sha256, x-amz-sdk-checksum-algorithm]
+            ExposedHeaders: [ETag]
+            MaxAge: 3000
+
+  # The built website (apps/web). Private: only the CloudFront distribution reads it.
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
   # Data store for image metadata and randomized browse.
   LookupTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      TableName: !Ref LookupTableName
+      TableName: !Sub ${AWS::StackName}-items
       BillingMode: PAY_PER_REQUEST
       # Files leave the phone and PC after upload, so this table (items and tags) is the
       # only record: restorable to any second of the last 35 days, and not deletable by
@@ -245,7 +291,7 @@ Resources:
       PublicKeyConfig:
         CallerReference: !Sub ${AWS::StackName}-protected-read-key
         Comment: Public key used by CloudFront to verify Onefold access cookies
-        EncodedKey: !Sub '{{resolve:ssm:${CloudFrontPublicKeyParameterName}}}'
+        EncodedKey: !Sub '{{resolve:ssm:/${AWS::StackName}/cloudfront-public-key}}'
         Name: !Sub ${AWS::StackName}-protected-read-key
 
   ProtectedReadKeyGroup:
@@ -331,8 +377,8 @@ Resources:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
-        Aliases:
-          - !Ref ProtectedReadAlias
+        # Your own hostname if DomainName is set; otherwise only <id>.cloudfront.net.
+        Aliases: !If [HasCustomDomain, [!Ref DomainName], !Ref AWS::NoValue]
         Comment: !Sub Protected static site, API, and media distribution for ${AWS::StackName}
         Enabled: true
         HttpVersion: http2
@@ -341,14 +387,14 @@ Resources:
         DefaultRootObject: index.html
         Origins:
           - Id: FrontendOrigin
-            DomainName: !Sub ${FrontendBucketName}.s3.${AWS::Region}.amazonaws.com
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
             OriginAccessControlId: !GetAtt ProtectedReadFrontendOriginAccessControl.Id
             S3OriginConfig: {}
           - Id: ApiOrigin
             DomainName: !Sub ${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com
             OriginCustomHeaders:
               - HeaderName: x-read-origin-secret
-                HeaderValue: !Sub '{{resolve:secretsmanager:${AppSecretsSecretArn}:SecretString:readOriginSecret}}'
+                HeaderValue: !Sub '{{resolve:secretsmanager:${AWS::StackName}/app-secrets:SecretString:readOriginSecret}}'
             CustomOriginConfig:
               HTTPPort: 80
               HTTPSPort: 443
@@ -356,7 +402,7 @@ Resources:
               OriginSSLProtocols:
                 - TLSv1.2
           - Id: MediaOrigin
-            DomainName: !Sub ${BucketName}.s3.${BucketRegion}.amazonaws.com
+            DomainName: !GetAtt UploadBucket.RegionalDomainName
             OriginAccessControlId: !GetAtt ProtectedReadMediaOriginAccessControl.Id
             S3OriginConfig: {}
         DefaultCacheBehavior:
@@ -499,15 +545,17 @@ Resources:
             TrustedKeyGroups:
               - !Ref ProtectedReadKeyGroup
             ViewerProtocolPolicy: redirect-to-https
-        ViewerCertificate:
-          AcmCertificateArn: !Ref ProtectedReadAcmCertificateArn
-          MinimumProtocolVersion: TLSv1.2_2021
-          SslSupportMethod: sni-only
+        ViewerCertificate: !If
+          - HasCustomDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            MinimumProtocolVersion: TLSv1.2_2021
+            SslSupportMethod: sni-only
+          - CloudFrontDefaultCertificate: true
 
   ProtectedReadFrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref FrontendBucketName
+      Bucket: !Ref FrontendBucket
       PolicyDocument:
         Version: '2012-10-17'
         Id: PolicyForCloudFrontPrivateContent
@@ -517,7 +565,7 @@ Resources:
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub arn:aws:s3:::${FrontendBucketName}/*
+            Resource: !Sub ${FrontendBucket.Arn}/*
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ProtectedReadSiteDistribution}
@@ -525,18 +573,28 @@ Resources:
   ProtectedReadMediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref BucketName
+      Bucket: !Ref UploadBucket
       PolicyDocument:
         Version: '2012-10-17'
         Id: PolicyForCloudFrontProtectedMedia
         Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt UploadBucket.Arn
+              - !Sub ${UploadBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
           - Sid: AllowProtectedReadMediaDistribution
             Effect: Allow
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
             Resource:
-              - !Sub arn:aws:s3:::${BucketName}/u/*
+              - !Sub ${UploadBucket.Arn}/u/*
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ProtectedReadSiteDistribution}
@@ -570,8 +628,8 @@ Resources:
           Action:
           - secretsmanager:GetSecretValue
           Resource:
-          - !Ref CloudFrontPrivateKeySecretArn
-          - !Sub '${AppSecretsSecretArn}*'
+          - !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/cloudfront-private-key-*'
+          - !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/app-secrets-*'
       - DynamoDBCrudPolicy:
           TableName: !Ref LoginAttemptsTable
       - DynamoDBCrudPolicy:
@@ -582,9 +640,13 @@ Resources:
           LOGIN_ATTEMPTS_TABLE: !Ref LoginAttemptsTable
           LOGIN_IP_FAILURES_PER_HOUR: !Ref LoginIpFailuresPerHour
           LOGIN_GLOBAL_FAILURES_PER_HOUR: !Ref LoginGlobalFailuresPerHour
-          CLOUDFRONT_PRIVATE_KEY_SECRET_ARN: !Ref CloudFrontPrivateKeySecretArn
+          # A secret name works wherever Secrets Manager takes an id.
+          CLOUDFRONT_PRIVATE_KEY_SECRET_ARN: !Sub ${AWS::StackName}/cloudfront-private-key
           CLOUDFRONT_KEY_PAIR_ID: !Ref ProtectedReadPublicKey
-          CLOUDFRONT_COOKIE_RESOURCE: !Ref CloudFrontCookieResource
+          # Which URLs the access cookies open. Without a custom domain the distribution's
+          # name is not known here (it would be a circular reference), so any URL; the cookies
+          # only work on distributions that trust this stack's own key.
+          CLOUDFRONT_COOKIE_RESOURCE: !If [HasCustomDomain, !Sub 'https://${DomainName}/*', 'https://*/*']
           ACCESS_COOKIE_TTL_SECONDS: !Ref AccessCookieTtlSeconds
           MOBILE_READ_TOKEN_TTL_SECONDS: !Ref MobileReadTokenTtlSeconds
           CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
@@ -651,7 +713,7 @@ Resources:
         - Effect: Allow
           Action:
           - secretsmanager:GetSecretValue
-          Resource: !Sub '${AppSecretsSecretArn}*'
+          Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/app-secrets-*'
       - DynamoDBReadPolicy:
           TableName: !Ref LookupTable
       # Checks device tokens, and notes when a device was last used.
@@ -667,13 +729,13 @@ Resources:
           Action:
           - s3:GetObject
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/u/*
+          - !Sub ${UploadBucket.Arn}/u/*
       Environment:
         Variables:
           LOOKUP_TABLE: !Ref LookupTable
           DEVICES_TABLE: !Ref DevicesTable
-          BUCKET_NAME: !Ref BucketName
-          BUCKET_REGION: !Ref BucketRegion
+          BUCKET_NAME: !Ref UploadBucket
+          BUCKET_REGION: !Ref AWS::Region
           MOBILE_READ_TOKEN_TTL_SECONDS: !Ref MobileReadTokenTtlSeconds
           MOBILE_SIGNED_URL_TTL_SECONDS: !Ref MobileSignedUrlTtlSeconds
           CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
@@ -776,7 +838,7 @@ Resources:
         - Effect: Allow
           Action:
           - secretsmanager:GetSecretValue
-          Resource: !Sub '${AppSecretsSecretArn}*'
+          Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/app-secrets-*'
       - DynamoDBCrudPolicy:
           TableName: !Ref LookupTable
       - DynamoDBCrudPolicy:
@@ -788,7 +850,7 @@ Resources:
           - s3:GetObject
           - s3:PutObject
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/u/*
+          - !Sub ${UploadBucket.Arn}/u/*
       # Delete from the vault: DeleteObject leaves a restorable version behind a delete marker
       # (the bucket is versioned); restore removes the marker (DeleteObjectVersion) and the
       # Deleted view previews the old thumbnail version (GetObjectVersion).
@@ -799,19 +861,19 @@ Resources:
           - s3:DeleteObjectVersion
           - s3:GetObjectVersion
           Resource:
-          - !Sub arn:aws:s3:::${BucketName}/u/*
+          - !Sub ${UploadBucket.Arn}/u/*
       - Statement:
         - Effect: Allow
           Action:
           - s3:ListBucket
           - s3:ListBucketVersions
-          Resource: !Sub arn:aws:s3:::${BucketName}
+          Resource: !GetAtt UploadBucket.Arn
       Environment:
         Variables:
           LOOKUP_TABLE: !Ref LookupTable
           DEVICES_TABLE: !Ref DevicesTable
-          BUCKET_NAME: !Ref BucketName
-          BUCKET_REGION: !Ref BucketRegion
+          BUCKET_NAME: !Ref UploadBucket
+          BUCKET_REGION: !Ref AWS::Region
           CORS_ALLOWED_ORIGINS: !Ref AllowedCorsOrigins
       Events:
         RegisterItem:
@@ -906,6 +968,21 @@ Resources:
             Method: OPTIONS
 
 Outputs:
+  VaultUrl:
+    Description: Open this in a browser. The desktop and phone apps use it too (with /api).
+    Value: !If [HasCustomDomain, !Sub 'https://${DomainName}', !Sub 'https://${ProtectedReadSiteDistribution.DomainName}']
+  VaultApiUrl:
+    Description: The API, for the desktop app's VITE_API_BASE_URL and the phone app's apiBaseUrl
+    Value: !If [HasCustomDomain, !Sub 'https://${DomainName}/api', !Sub 'https://${ProtectedReadSiteDistribution.DomainName}/api']
+  FrontendBucketName:
+    Description: Bucket the website is uploaded to (npm run deploy does this)
+    Value: !Ref FrontendBucket
+  UploadBucketName:
+    Description: Bucket holding originals and thumbnails
+    Value: !Ref UploadBucket
+  ProtectedReadDistributionId:
+    Description: CloudFront distribution serving the website, API and media
+    Value: !Ref ProtectedReadSiteDistribution
   LookupTableName:
     Description: DynamoDB items table (key ownerId + id)
     Value: !Ref LookupTable
@@ -915,24 +992,9 @@ Outputs:
   LoginAttemptsTableName:
     Description: DynamoDB table holding failed-login counters (used by npm run unlock-logins)
     Value: !Ref LoginAttemptsTable
-  OwnerStatusIndexName:
-    Description: DynamoDB GSI listing one owner's active or deleted items
-    Value: OwnerStatusIndex
   WebEndpoint:
-    Description: HTTP API default endpoint URL with /api base path
+    Description: The API Gateway address itself; clients should use VaultApiUrl instead
     Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/
-  ProtectedReadDistributionId:
-    Description: CloudFront distribution ID for the protected static site, API, and media entrypoint
-    Value: !Ref ProtectedReadSiteDistribution
-  ProtectedReadBaseUrl:
-    Description: Base URL for the protected static frontend and media paths
-    Value: !Sub https://${ProtectedReadAlias}
-  ProtectedReadApiBaseUrl:
-    Description: Base URL the web vault should use for read API requests
-    Value: !Sub https://${ProtectedReadAlias}/api
-  ProtectedReadMediaBaseUrl:
-    Description: Base URL the web vault should use for image and thumbnail requests
-    Value: !Sub https://${ProtectedReadAlias}
 
 Globals:
   Function:
@@ -946,6 +1008,6 @@ Globals:
     Timeout: 10
     Environment:
       Variables:
-        APP_SECRETS_SECRET_ARN: !Ref AppSecretsSecretArn
+        APP_SECRETS_SECRET_ARN: !Sub ${AWS::StackName}/app-secrets
     LoggingConfig:
       LogFormat: JSON

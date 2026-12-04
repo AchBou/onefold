@@ -10,7 +10,6 @@
 // From PowerShell, npm may swallow "--"; run node ./scripts/set-access-code.mjs --flag directly instead.
 //
 // The passphrase never leaves this machine; only its scrypt hash is stored.
-import readline from 'node:readline';
 import {
   GetSecretValueCommand,
   PutSecretValueCommand,
@@ -18,93 +17,28 @@ import {
 } from '@aws-sdk/client-secrets-manager';
 import {
   hashPassphrase,
-  normalizePassphrase,
   plaintextCodeMatches,
   verifyPassphrase
 } from '../src/auth/passphrase-hash.mjs';
-import { describeStack, parseArgs, readFunctionEnv, resolveRegion } from './lib/stack-config.mjs';
+import { secretNames } from './bootstrap-secrets.mjs';
+import { askHidden, askNewPassphrase } from './lib/prompts.mjs';
+import { parseArgs, readSamconfig, resolveRegion } from './lib/stack-config.mjs';
 
-function promptHidden(question) {
-  return new Promise((resolve, reject) => {
-    if (!process.stdin.isTTY) {
-      reject(new Error('Run this in an interactive terminal so the passphrase can be typed hidden.'));
-      return;
-    }
-
-    // Print the prompt ourselves, then mute readline so typed characters are not echoed.
-    process.stdout.write(question);
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl._writeToOutput = () => {};
-    rl.question('', (answer) => {
-      process.stdout.write('\n');
-      rl.close();
-      resolve(answer);
-    });
-  });
-}
-
-function promptVisible(question) {
-  return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(question, (answer) => {
-      rl.close();
-      resolve(answer.trim().toLowerCase());
-    });
-  });
-}
-
-async function readPassphrase() {
-  const first = await promptHidden('New passphrase: ');
-  const second = await promptHidden('Repeat passphrase: ');
-
-  const normalized = normalizePassphrase(first);
-  if (!normalized) {
-    throw new Error('Passphrase is empty.');
-  }
-  if (normalized !== normalizePassphrase(second)) {
-    throw new Error('The two entries do not match.');
-  }
-
-  const words = normalized.split(' ').length;
-  if (words < 4 && normalized.length < 16) {
-    console.warn('\nThis passphrase looks short. Four or more random words are recommended,');
-    console.warn('e.g. "velvet lantern orbit pickle".');
-    const answer = await promptVisible('Use it anyway? (y/N) ');
-    if (answer !== 'y' && answer !== 'yes') {
-      throw new Error('Cancelled.');
-    }
-  }
-
-  console.log('Note: case, extra spaces and leading/trailing spaces are ignored when you type it.');
-  return first;
-}
-
-async function resolveSecretId(args) {
+/** The app secret is named after the stack: <stack>/app-secrets (see template.yaml). */
+function resolveSecretId(args) {
   if (args.values['secret-id']) {
     return args.values['secret-id'];
   }
-
-  const { stackName, parameters } = await describeStack(args);
-  const fromParameter = parameters.AppSecretsSecretArn || '';
-  // AppSecretsSecretArn is NoEcho, so DescribeStacks returns "****". Read the real ARN
-  // from the login function's environment instead.
-  if (fromParameter && !/^\*+$/.test(fromParameter)) {
-    return fromParameter;
-  }
-
-  const secretId = await readFunctionEnv(args, stackName, 'AuthFunction', 'APP_SECRETS_SECRET_ARN');
-  if (!secretId) {
-    throw new Error(`Could not find the app secret for stack ${stackName}. Deploy first or pass --secret-id <arn>.`);
-  }
-  return secretId;
+  const stackName = args.values.stack || readSamconfig().stackName || 'onefold';
+  return secretNames(stackName).appSecrets;
 }
 
 async function checkStoredPassphrase(args) {
-  const secretId = await resolveSecretId(args);
+  const secretId = resolveSecretId(args);
   const client = new SecretsManagerClient({ region: resolveRegion(args) });
   const current = await client.send(new GetSecretValueCommand({ SecretId: secretId }));
   const secret = JSON.parse(current.SecretString || '{}');
-  const typed = await promptHidden('Passphrase to check: ');
+  const typed = await askHidden('Passphrase to check: ');
 
   if (secret.readAccessCodeHash) {
     const matches = await verifyPassphrase(typed, secret.readAccessCodeHash);
@@ -129,7 +63,7 @@ async function main() {
     return;
   }
 
-  const passphrase = await readPassphrase();
+  const passphrase = await askNewPassphrase();
   const hash = await hashPassphrase(passphrase);
 
   if (args.flags.has('print-only')) {
@@ -137,7 +71,7 @@ async function main() {
     return;
   }
 
-  const secretId = await resolveSecretId(args);
+  const secretId = resolveSecretId(args);
   const client = new SecretsManagerClient({ region: resolveRegion(args) });
   const current = await client.send(new GetSecretValueCommand({ SecretId: secretId }));
   const secret = JSON.parse(current.SecretString || '{}');

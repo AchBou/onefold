@@ -20,6 +20,35 @@ describe('template.yaml data protection', () => {
     expect(table.Properties.PointInTimeRecoverySpecification).toEqual({ PointInTimeRecoveryEnabled: true });
     expect(table.Properties.DeletionProtectionEnabled).toBe(true);
   });
+
+  it('keeps the upload bucket when the stack goes, with 30 days of old versions', () => {
+    const bucket = template.Resources.UploadBucket;
+    expect(bucket.DeletionPolicy).toBe('Retain');
+    expect(bucket.UpdateReplacePolicy).toBe('Retain');
+    expect(bucket.Properties.VersioningConfiguration).toEqual({ Status: 'Enabled' });
+    const rules = bucket.Properties.LifecycleConfiguration.Rules;
+    expect(rules.some((rule) => rule.NoncurrentVersionExpiration?.NoncurrentDays === 30)).toBe(true);
+  });
+
+  it.each(['UploadBucket', 'FrontendBucket'])('%s blocks all public access', (name) => {
+    expect(template.Resources[name].Properties.PublicAccessBlockConfiguration).toEqual({
+      BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true
+    });
+  });
+});
+
+describe('template.yaml for self-hosting', () => {
+  // One-command deploy: nothing to fill in, and nothing from one person's AWS account.
+  it('gives every parameter a default', () => {
+    for (const [name, parameter] of Object.entries(template.Parameters)) {
+      expect([name, 'Default' in parameter]).toEqual([name, true]);
+    }
+  });
+
+  it('contains no AWS account id', () => {
+    const text = readFileSync(new URL('../../template.yaml', import.meta.url), 'utf8');
+    expect(text).not.toMatch(/(?<!\d)\d{12}(?!\d)/);
+  });
 });
 
 describe('template.yaml function policies', () => {
@@ -56,6 +85,6 @@ describe('template.yaml function policies', () => {
   it.each(functions)('%s reads secrets at runtime, not from env', (_name, resource) => {
     const env = JSON.stringify(resource.Properties.Environment?.Variables || {});
     expect(env).not.toContain('resolve:secretsmanager');
-    expect(JSON.stringify(resource.Properties.Policies || [])).toContain('AppSecretsSecretArn');
+    expect(JSON.stringify(resource.Properties.Policies || [])).toContain('/app-secrets-*');
   });
 });

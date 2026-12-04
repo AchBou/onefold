@@ -12,12 +12,15 @@
     },
     "devDependencies": {
         "@aws-sdk/client-cloudformation": "^3.1177.0",
-        "@aws-sdk/client-lambda": "^3.1177.0",
+        "@aws-sdk/client-cloudfront": "^3.1184.0",
+        "@aws-sdk/client-ssm": "^3.1184.0",
         "aws-sdk-client-mock": "^4.1.0",
         "esbuild": "0.28.2",
         "jest": "^29.7.0"
     },
     "scripts": {
+        "deploy": "node ./scripts/deploy.mjs",
+        "bootstrap-secrets": "node ./scripts/bootstrap-secrets.mjs",
         "cloudfront:sync": "node ./scripts/sync-cloudfront-functions.mjs",
         "set-access-code": "node ./scripts/set-access-code.mjs",
         "check-access-code": "node ./scripts/set-access-code.mjs --check",
