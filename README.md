@@ -109,9 +109,7 @@ Frontend public env, optional same-origin overrides:
 
 Desktop app: nothing to configure. On first launch it asks for your vault's address and passphrase. `VITE_API_BASE_URL` in `.env` is an optional default for development.
 
-Mobile private config (`apps/mobile/mobile.private.json`), no keys:
-
-- `apiBaseUrl`
+Phone app: nothing to configure either. On first launch it asks for your vault's address, then the passphrase. An optional `apps/mobile/mobile.private.json` (`apiBaseUrl`) builds in a starting address for development.
 
 Backend: every SAM parameter has a default. The stack creates its own buckets and tables and reads its secrets from Secrets Manager by name (`<stack>/app-secrets`, see `backend/README.md`).
 

@@ -2,10 +2,11 @@
 
 The endpoints the private mobile app (`apps/mobile/`) calls. Handlers live in `backend/`; the route tables are in `src/functions/*.mjs`.
 
-Base URL (the `apiBaseUrl` in `mobile.private.json`):
+The phone asks for the vault address on first launch and checks it with `GET /auth/vault` (no login; answers `{ "service": "onefold", "apiVersion": 1 }`). Routes are then under that address:
 
 ```text
-https://<api-id>.execute-api.<region>.amazonaws.com/api
+https://<vault address>/api     browse, uploads, integrity
+https://<vault address>/auth    login (POST /auth/mobile/session)
 ```
 
 ## Conventions
