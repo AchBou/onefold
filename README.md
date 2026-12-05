@@ -136,3 +136,8 @@ Use checks that match the area changed:
 - [docs/mobile-api-reference.md](docs/mobile-api-reference.md): mobile-facing API reference
 - [docs/security.md](docs/security.md): current security and S3 notes
 - [docs/tasks.md](docs/tasks.md): current status and remaining backlog
+
+## License
+
+Onefold is released under the [MIT license](LICENSE). Windows desktop builds ship a GPL-licensed
+`ffmpeg.exe` for video thumbnails; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -12,10 +12,9 @@ demo page shows it.
 
 ## Before publishing anything
 
-- [ ] Choose a license and add `LICENSE`. The Windows build bundles ffmpeg, whose Windows builds
-      are usually GPL: say which ffmpeg build ships and under which license (see docs/tasks.md).
-- [ ] Rename the website's leftover `hg.discreet` setting key to `onefold.discreet`
-      (`apps/web/src/app.html`, `apps/web/src/lib/privacy.svelte.js`).
+- [x] License: MIT ([LICENSE](../LICENSE)). The Windows installer contains a GPL ffmpeg: attach
+      ffmpeg's license text to the release and link its source, as
+      [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) explains.
 - [ ] Use a test vault with sample pictures for the video, never your real library.
 - [ ] Check no `.env`, `samconfig.toml`, `mobile.private.json` or keystore is committed:
       `git status --short --untracked-files=all` and `git log --stat`.
@@ -78,6 +77,7 @@ release-signed APK, the app needs a signing setup (a keystore kept out of git an
 
 ### The release
 
-Create a release on GitHub (for example `v0.1.0`), attach the `.exe` and the `.apk`, and say in
-the notes that both are unsigned test builds that need a vault (link to the deploy steps in the
+Create a release on GitHub (for example `v0.1.0`), attach the `.exe`, the `.apk` and ffmpeg's
+license text (`LICENSE` from the ffmpeg zip, or the GPL v3 text) with a link to ffmpeg's source
+(see THIRD_PARTY_NOTICES.md), and say in the notes that both are unsigned test builds that need a vault (link to the deploy steps in the
 README). Then put the release page address in `SITE_LINKS.releases`.

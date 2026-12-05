@@ -16,7 +16,7 @@ Onefold is self-hosted first: each person deploys the stack into their own AWS a
      - [x] Phone: asks for the vault address, then the passphrase; "Change" on the unlock screen (the upload list is emptied, files stay on the phone)
    - [ ] Export everything: one-click full download, so leaving Onefold is always possible
    - [ ] Space freed counter, in total and per device
-   - [ ] Choose a license; ffmpeg is bundled GPL-enabled on Windows, so check the license obligations before publishing
+   - [x] License: MIT for Onefold's code; the GPL ffmpeg shipped with Windows builds is described in THIRD_PARTY_NOTICES.md
 4. **Declutter features**
    - [ ] Near-duplicates by perceptual hash (bursts, resized copies, re-saved screenshots), reviewed and chosen by the user
    - [ ] Downloads sweeper: point at Downloads or messaging-app media and find what is already in the vault
