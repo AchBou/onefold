@@ -1,44 +1,79 @@
 /*
- * Styles for the whole app: colours and fonts, small resets, and the few classes that several
- * views share (buttons, eyebrow labels, headings). Each component keeps its own styles.
+ * Styles for the whole phone app: colours and fonts, small resets, and the few classes that
+ * several views share (buttons, headings). Each component keeps its own styles.
  *
- * The shared classes only apply inside `.vault-view` wrappers, so the unlock screen and the
+ * The colour tokens are the same in the website and the desktop app; see docs/design.md.
+ * Light and dark follow the phone's setting.
+ *
+ * The shared classes only apply inside `.vault-view` wrappers, so the setup screens and the
  * viewer keep their own look.
  */
 
 :root {
-  --bg-base: #f3eee6;
-  --bg-surface: rgba(255, 255, 255, 0.68);
-  --bg-surface-strong: #fffdf9;
-  --bg-tint: rgba(255, 255, 255, 0.46);
-  --text-strong: #221813;
-  --text-body: #65574c;
-  --text-muted: #93867b;
-  --stroke-soft: rgba(40, 29, 22, 0.07);
-  --stroke-strong: rgba(40, 29, 22, 0.12);
-  --shadow-soft: 0 8px 24px rgba(40, 29, 22, 0.045);
-  --shadow-panel: 0 14px 32px rgba(40, 29, 22, 0.06);
-  --accent: #1d7a6d;
-  --accent-strong: #17110d;
-  --accent-warm: #d5662a;
-  --font-ui: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  color-scheme: light dark;
+
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-muted: #eef0f3;
+  --border: #e2e5ea;
+  --border-strong: #cbd0d8;
+  --text: #14161f;
+  --text-muted: #5f6676;
+  --primary: #4353d6;
+  --primary-hover: #3644bf;
+  --primary-soft: #e8ebfc;
+  --on-primary: #ffffff;
+  --success: #138a5b;
+  --success-bg: #e3f5ec;
+  --warning: #b45309;
+  --warning-bg: #fef3c7;
+  --danger: #c9342b;
+  --danger-bg: #fde8e6;
+  --stage: #0b0c0f;
+
+  --font-ui: system-ui, Roboto, 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-float: 0 10px 28px rgba(15, 17, 21, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --surface: #171a20;
+    --surface-muted: #1d2028;
+    --border: #2a2e37;
+    --border-strong: #3a3f4b;
+    --text: #eceef2;
+    --text-muted: #9aa1ae;
+    --primary: #8c98f5;
+    --primary-hover: #a3adf8;
+    --primary-soft: #23284a;
+    --on-primary: #0f1115;
+    --success: #5bd69c;
+    --success-bg: #12301f;
+    --warning: #fbbf6a;
+    --warning-bg: #3a2a10;
+    --danger: #f28b82;
+    --danger-bg: #3a1c1a;
+    --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
 }
 
 /* ---- Resets ---- */
 
 html {
   min-height: 100%;
-  background: var(--bg-base);
+  background: var(--bg);
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--bg-base);
-  color: var(--text-strong);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-ui);
-  text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -69,7 +104,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid rgba(29, 122, 109, 0.8);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -89,64 +124,62 @@ textarea:focus-visible {
 }
 
 :where(.vault-view) h1 {
-  font-size: clamp(1.85rem, 9vw, 3.3rem);
-  line-height: 0.94;
-  letter-spacing: -0.07em;
-  font-family: var(--font-display);
-  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 650;
 }
 
 :where(.vault-view) h2 {
-  font-size: clamp(1.45rem, 6.5vw, 2.05rem);
-  line-height: 1;
-  letter-spacing: -0.05em;
-  font-family: var(--font-display);
-  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 650;
 }
 
 :where(.vault-view) h3 {
   font-size: 1rem;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-family: var(--font-ui);
-  font-weight: 700;
+  line-height: 1.2;
+  font-weight: 650;
 }
 
 .vault-view .eyebrow {
-  margin-bottom: 0.45rem;
-  color: #9a5d3a;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
+/* One main action per screen (.primary-button); the rest are plain. */
 .vault-view .primary-button,
 .vault-view .secondary-button,
 .vault-view .soft-button {
-  min-height: 3rem;
+  min-height: 2.9rem;
   border: 0;
   border-radius: 999px;
-  padding: 0.82rem 1.05rem;
+  padding: 0.75rem 1.1rem;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
 }
 
 .vault-view .primary-button {
-  background: var(--accent-strong);
-  color: #fffaf5;
-  box-shadow: 0 10px 22px rgba(23, 17, 13, 0.13);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.vault-view .primary-button:active {
+  background: var(--primary-hover);
 }
 
 .vault-view .secondary-button,
 .vault-view .soft-button {
-  border: 1px solid var(--stroke-strong);
-  background: rgba(255, 255, 255, 0.54);
-  color: #33261f;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .vault-view .section-heading {
@@ -156,15 +189,15 @@ textarea:focus-visible {
   gap: 0.8rem;
 }
 
+/* A small label over a photo ("Video"). Always light on dark, whatever the theme. */
 .vault-view .media-badge {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
   border-radius: 999px;
-  padding: 0.28rem 0.5rem;
-  background: rgba(23, 17, 13, 0.88);
-  color: #fff9f3;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  padding: 0.25rem 0.5rem;
+  background: rgba(11, 12, 15, 0.72);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 600;
 }

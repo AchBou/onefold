@@ -1,4 +1,6 @@
 <script>
+  import { asset } from '$app/paths';
+
   // The card both setup screens use (VaultAddressGate, then ReadAccessGate): a small label, a
   // title, a short line, then the form fields given as children. The fields' look (labels,
   // inputs, the button, an error line, a hint) is set here once, so the two screens match.
@@ -23,6 +25,7 @@
 
 <section class="gate-shell">
   <div class="gate-card">
+    <img class="logo" src={asset('/brand/onefold.svg')} alt="" width="52" height="52" />
     <p class="eyebrow">{eyebrow}</p>
     <h1>{title}</h1>
     <p class="copy">{copy}</p>
@@ -38,126 +41,114 @@
 </section>
 
 <style>
-  :global(:root) {
-    --gate-surface: rgba(255, 255, 255, 0.72);
-    --gate-stroke: rgba(40, 29, 22, 0.08);
-    --gate-text: #221813;
-    --gate-body: #6b5d51;
-    --gate-accent: #17110d;
-    --gate-error: #b64834;
-    --gate-ui: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    --gate-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  }
-
   .gate-shell {
     min-height: 100dvh;
     display: grid;
     place-items: center;
     padding: 1.25rem;
-    background:
-      radial-gradient(circle at 14% 0%, rgba(213, 102, 42, 0.12), transparent 28%),
-      radial-gradient(circle at 90% 10%, rgba(29, 122, 109, 0.12), transparent 24%),
-      linear-gradient(180deg, #f7f2ea 0%, #f3eee6 42%, #efe8de 100%);
+    background: var(--bg);
   }
 
   .gate-card {
     width: min(26rem, 100%);
     display: grid;
-    gap: 0.9rem;
-    padding: 1.2rem;
-    border: 1px solid var(--gate-stroke);
-    border-radius: 1.4rem;
-    background: var(--gate-surface);
-    box-shadow: 0 16px 36px rgba(40, 29, 22, 0.08);
-    backdrop-filter: blur(16px);
-    color: var(--gate-text);
-    font-family: var(--gate-ui);
+    gap: 0.85rem;
+    padding: 1.4rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .logo {
+    width: 3.25rem;
+    height: 3.25rem;
   }
 
   .eyebrow {
     margin: 0;
-    color: #9a5d3a;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
   }
 
   h1 {
     margin: 0;
-    font-size: clamp(1.8rem, 7vw, 2.5rem);
-    line-height: 0.96;
-    letter-spacing: -0.06em;
-    font-family: var(--gate-display);
+    font-size: 1.6rem;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
 
   .copy {
     margin: 0;
-    color: var(--gate-body);
-    line-height: 1.42;
+    color: var(--text-muted);
+    line-height: 1.45;
   }
 
   .gate-form {
     display: grid;
-    gap: 0.85rem;
+    gap: 0.8rem;
   }
 
   /* ---- The fields, given as children ---- */
 
   .gate-form :global(.field) {
     display: grid;
-    gap: 0.45rem;
+    gap: 0.4rem;
     font-size: 0.88rem;
-    font-weight: 700;
-    color: #4b3e35;
+    font-weight: 600;
   }
 
   .gate-form :global(.field input) {
     width: 100%;
     min-height: 3rem;
-    border: 1px solid rgba(40, 29, 22, 0.12);
-    border-radius: 1rem;
-    padding: 0.85rem 0.95rem;
-    background: rgba(255, 255, 255, 0.82);
-    color: var(--gate-text);
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-muted);
+    color: var(--text);
     font: inherit;
     font-weight: 400;
   }
 
   .gate-form :global(.field input:focus-visible) {
-    outline: 2px solid rgba(29, 122, 109, 0.8);
-    outline-offset: 2px;
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
   }
 
   .gate-form :global(.hint) {
-    color: var(--gate-body);
+    color: var(--text-muted);
     font-size: 0.8rem;
     font-weight: 400;
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
   .gate-form :global(.error) {
     margin: 0;
-    color: var(--gate-error);
-    font-size: 0.84rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-size: 0.86rem;
     line-height: 1.35;
   }
 
   .gate-form :global(.submit) {
     min-height: 3rem;
+    padding: 0.75rem 1rem;
     border: 0;
     border-radius: 999px;
-    padding: 0.85rem 1rem;
-    background: var(--gate-accent);
-    color: #fffaf5;
+    background: var(--primary);
+    color: var(--on-primary);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
   }
 
   .gate-form :global(.submit:disabled) {
     cursor: default;
-    opacity: 0.68;
+    opacity: 0.55;
   }
 
   /* ---- The line under the form ---- */
@@ -167,21 +158,25 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--gate-stroke);
-    color: var(--gate-body);
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
     font-size: 0.84rem;
+  }
+
+  .gate-footer :global(strong) {
+    color: var(--text);
   }
 
   .gate-footer :global(.link-button) {
     min-height: 2.2rem;
     padding: 0 0.85rem;
-    border: 1px solid rgba(40, 29, 22, 0.14);
+    border: 1px solid var(--border-strong);
     border-radius: 999px;
     background: transparent;
-    color: var(--gate-text);
+    color: var(--text);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
   }
 </style>

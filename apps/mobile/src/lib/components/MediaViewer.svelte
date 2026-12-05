@@ -136,8 +136,8 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: #0b0a09;
-    color: #f5efe8;
+    background: var(--stage);
+    color: #f3f4f6;
   }
 
   .stage {
@@ -157,7 +157,7 @@
   }
 
   .failed {
-    color: #a8a29e;
+    color: #9aa1ae;
   }
 
   button {
@@ -197,7 +197,7 @@
     align-items: center;
     justify-content: center;
     border: none;
-    color: #f5efe8;
+    color: #f3f4f6;
     background: rgba(0, 0, 0, 0.55);
   }
 
@@ -280,7 +280,7 @@
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.55);
-    color: #f5efe8;
+    color: #f3f4f6;
     font-size: 0.85rem;
     font-weight: 600;
   }

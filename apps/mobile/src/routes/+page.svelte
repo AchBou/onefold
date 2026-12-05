@@ -12,6 +12,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { page } from '$app/state';
   import { pushState, replaceState } from '$app/navigation';
+  import { asset } from '$app/paths';
   import BrowseView from '$lib/components/BrowseView.svelte';
   import DeleteAllDialog from '$lib/components/DeleteAllDialog.svelte';
   import MediaViewer from '$lib/components/MediaViewer.svelte';
@@ -218,26 +219,27 @@
 </svelte:head>
 
 <div class="page">
+  <!-- The setup and unlock screens show their own logo, so the bar waits until unlocked. -->
+  {#if vaultAddress.origin && session.unlocked}
   <header class="app-bar">
     <div class="app-bar-brand">
-      <img class="app-logo" src="/brand/onefold.svg" alt="" width="36" height="36" />
-      <h1>Onefold</h1>
+      <img class="app-logo" src={asset('/brand/onefold.svg')} alt="" width="30" height="30" />
+      <h1>onefold</h1>
     </div>
 
-    {#if session.unlocked}
-      <nav class="mode-tabs" aria-label="Choose a view">
-        <button type="button" class:active={tab === 'browse'} aria-pressed={tab === 'browse'} onclick={showBrowse}>Browse</button>
-        <button type="button" class:active={tab === 'upload'} aria-pressed={tab === 'upload'} onclick={() => (tab = 'upload')}>
-          Add
-          {#if uploads.activeCount > 0}
-            <span class="tab-badge">{uploads.activeCount}</span>
-          {:else if uploads.deletableItems.length > 0}
-            <span class="tab-badge warm">{uploads.deletableItems.length}</span>
-          {/if}
-        </button>
-      </nav>
-    {/if}
+    <nav class="mode-tabs" aria-label="Choose a view">
+      <button type="button" class:active={tab === 'browse'} aria-pressed={tab === 'browse'} onclick={showBrowse}>Browse</button>
+      <button type="button" class:active={tab === 'upload'} aria-pressed={tab === 'upload'} onclick={() => (tab = 'upload')}>
+        Add
+        {#if uploads.activeCount > 0}
+          <span class="tab-badge">{uploads.activeCount}</span>
+        {:else if uploads.deletableItems.length > 0}
+          <span class="tab-badge warm">{uploads.deletableItems.length}</span>
+        {/if}
+      </button>
+    </nav>
   </header>
+  {/if}
 
   <main class="shell">
     {#if !vaultAddress.origin}
@@ -337,10 +339,7 @@
     isolation: isolate;
     min-height: 100dvh;
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
-    background:
-      radial-gradient(circle at 12% 0%, rgba(213, 102, 42, 0.12), transparent 28%),
-      radial-gradient(circle at 90% 10%, rgba(29, 122, 109, 0.14), transparent 24%),
-      linear-gradient(180deg, #f7f2ea 0%, #f3eee6 42%, #efe8de 100%);
+    background: var(--bg);
   }
 
   .app-bar,
@@ -348,6 +347,8 @@
     width: min(68rem, 100%);
     margin: 0 auto;
   }
+
+  /* ---- Header: wordmark and the Browse / Add switch ---- */
 
   .app-bar {
     position: sticky;
@@ -358,80 +359,80 @@
     justify-content: space-between;
     gap: 1rem;
     padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1rem 0.5rem;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(14px);
-    background: rgba(243, 238, 230, 0.72);
-    border-bottom: 1px solid rgba(40, 29, 22, 0.05);
+    border-bottom: 1px solid var(--border);
   }
 
   .app-bar-brand {
     display: flex;
     align-items: center;
-    gap: 0.72rem;
+    gap: 0.55rem;
     min-width: 0;
   }
 
   .app-logo {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.9rem;
+    height: 1.9rem;
     flex: 0 0 auto;
-    filter: drop-shadow(0 7px 14px rgba(40, 29, 22, 0.12));
   }
 
   .app-bar h1 {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 700;
+    font-size: 1.2rem;
+    font-weight: 650;
     line-height: 1;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     white-space: nowrap;
   }
 
   .mode-tabs {
     display: flex;
-    gap: 0.2rem;
-    padding: 0.2rem;
+    gap: 2px;
+    padding: 3px;
     border-radius: 999px;
-    background: rgba(40, 29, 22, 0.07);
+    background: var(--surface-muted);
   }
 
   .mode-tabs button {
     position: relative;
-    min-height: 2.3rem;
+    min-height: 2.2rem;
     padding: 0 1rem;
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: #5b4b40;
+    color: var(--text-muted);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
   }
 
   .mode-tabs button.active {
-    background: #fffdf9;
-    color: var(--text-strong);
-    box-shadow: 0 2px 8px rgba(40, 29, 22, 0.1);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(15, 17, 21, 0.12);
   }
 
+  /* Indigo: uploads running. Green: saved files that can leave the phone. */
   .tab-badge {
     margin-left: 0.3rem;
     padding: 0.05rem 0.4rem;
     border-radius: 999px;
-    background: var(--accent);
-    color: white;
+    background: var(--primary);
+    color: var(--on-primary);
     font-size: 0.72rem;
   }
 
   .tab-badge.warm {
-    background: var(--accent-warm);
+    background: var(--success);
+    color: var(--surface);
   }
 
   .shell {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
-    padding: 0 1rem 1.75rem;
+    padding: 0.85rem 1rem 1.75rem;
   }
 
   .hidden-input {
@@ -440,11 +441,11 @@
 
   @media (min-width: 720px) {
     .app-bar {
-      padding: calc(1.1rem + env(safe-area-inset-top, 0px)) 1.5rem 0.9rem;
+      padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.5rem 0.8rem;
     }
 
     .shell {
-      padding: 0 1.5rem 2.6rem;
+      padding: 1rem 1.5rem 2.6rem;
     }
   }
 </style>

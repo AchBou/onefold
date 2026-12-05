@@ -76,10 +76,12 @@
     {#if deletableCount > 0}
       <div class="queue-actions">
         <button class="bulk-delete-button" type="button" onclick={onRequestDeleteAll}>
-          <span class="bulk-delete-icon" aria-hidden="true"></span>
+          <span class="bulk-delete-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 12.5l2 2 3.5-4" /></svg>
+          </span>
           <span class="bulk-delete-copy">
-            <strong>Delete all from phone</strong>
-            <small>Remove saved files from this device</small>
+            <strong>Free up space</strong>
+            <small>Delete the saved files from this phone</small>
           </span>
           <span class="bulk-delete-count">{deletableCount}</span>
         </button>
@@ -161,57 +163,38 @@
 {/if}
 
 <style>
-  .upload-copy {
-    color: var(--text-body);
-    line-height: 1.38;
-    font-size: 0.98rem;
-  }
-
-  .text-button {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
+  /* ---- Choose files ---- */
 
   .upload-panel {
     display: grid;
-    gap: 0.9rem;
+    gap: 0.85rem;
     padding: 1rem;
-    border: 1px solid var(--stroke-soft);
-    border-radius: 1.35rem;
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-soft);
-    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
   }
 
-
-  .dock-label {
+  .upload-copy {
     color: var(--text-muted);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
+    line-height: 1.45;
+    font-size: 0.95rem;
   }
 
-
-
-
+  /* ---- The upload list: a summary bar that opens into the rows ---- */
 
   .upload-dock {
     position: static;
     z-index: 4;
-    border-radius: 1.15rem;
-    background: rgba(26, 20, 16, 0.94);
-    color: #fff9f3;
     overflow: hidden;
-    box-shadow: 0 16px 36px rgba(22, 17, 13, 0.18);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
   }
 
   .upload-dock.active {
     position: sticky;
-    top: calc(4.85rem + env(safe-area-inset-top, 0px));
+    top: calc(4.1rem + env(safe-area-inset-top, 0px));
+    box-shadow: var(--shadow-float);
   }
 
   .dock-summary {
@@ -220,7 +203,7 @@
     align-items: center;
     justify-content: space-between;
     border: 0;
-    padding: 0.9rem;
+    padding: 0.85rem 0.95rem;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -229,8 +212,14 @@
 
   .dock-summary > span:first-child {
     display: grid;
-    gap: 0.18rem;
+    gap: 0.1rem;
     text-align: left;
+  }
+
+  .dock-label {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 
   .dock-progress {
@@ -238,9 +227,9 @@
     align-items: center;
     justify-content: center;
     min-width: 3rem;
-    min-height: 2rem;
+    min-height: 1.9rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--surface-muted);
     font-size: 0.78rem;
     font-weight: 700;
   }
@@ -248,19 +237,18 @@
   .queue-meter,
   .item-meter {
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    background: var(--surface-muted);
   }
 
   .queue-meter {
-    height: 0.24rem;
-    margin: 0 0.9rem 0.8rem;
-    border-radius: 999px;
+    height: 4px;
+    margin: 0 0.95rem 0.8rem;
   }
 
   .item-meter {
-    height: 0.2rem;
+    height: 3px;
     margin-top: 0.45rem;
-    border-radius: 999px;
   }
 
   .queue-meter span,
@@ -268,93 +256,68 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #edb867, #5cc8a0);
-    transition: width 180ms ease;
+    background: var(--primary);
+    transition: width 180ms ease-out;
   }
 
+  /* ---- Free up space: saved files can leave the phone ---- */
+
   .queue-actions {
-    padding: 0.1rem 0.75rem 0.8rem;
+    padding: 0 0.75rem 0.8rem;
   }
 
   .bulk-delete-button {
     display: flex;
     width: 100%;
-    min-height: 3.15rem;
+    min-height: 3.2rem;
     align-items: center;
     gap: 0.7rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid rgba(255, 124, 102, 0.36);
-    border-radius: 0.85rem;
-    background: linear-gradient(135deg, rgba(117, 42, 35, 0.72), rgba(71, 31, 29, 0.9));
-    color: #ffe8e2;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--success-bg);
+    color: var(--success);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+    transition: border-color 150ms ease-out;
   }
 
   .bulk-delete-button:hover,
   .bulk-delete-button:focus-visible {
-    border-color: rgba(255, 157, 139, 0.72);
-    background: linear-gradient(135deg, rgba(139, 49, 40, 0.82), rgba(82, 35, 32, 0.96));
-  }
-
-  .bulk-delete-button:active {
-    transform: translateY(1px);
+    border-color: var(--success);
   }
 
   .bulk-delete-icon {
-    position: relative;
+    display: inline-flex;
     flex: 0 0 auto;
-    width: 1.8rem;
-    height: 1.8rem;
-    border: 1px solid rgba(255, 232, 226, 0.35);
-    border-radius: 0.55rem;
-    background: rgba(255, 232, 226, 0.1);
   }
 
-  .bulk-delete-icon::before {
-    position: absolute;
-    top: 0.48rem;
-    left: 0.48rem;
-    width: 0.78rem;
-    height: 0.85rem;
-    border: 1.5px solid #ffe8e2;
-    border-top: 0;
-    border-radius: 0 0 0.18rem 0.18rem;
-    content: '';
-  }
-
-  .bulk-delete-icon::after {
-    position: absolute;
-    top: 0.31rem;
-    left: 0.39rem;
-    width: 0.96rem;
-    height: 0.12rem;
-    border-radius: 999px;
-    background: #ffe8e2;
-    box-shadow: 0.23rem -0.16rem 0 -0.03rem #ffe8e2;
-    content: '';
+  .bulk-delete-icon svg {
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .bulk-delete-copy {
     display: grid;
     min-width: 0;
-    gap: 0.12rem;
+    gap: 0.1rem;
   }
 
   .bulk-delete-copy strong {
-    color: #fff4f1;
-    font-size: 0.82rem;
-    font-weight: 800;
+    font-size: 0.9rem;
+    font-weight: 700;
   }
 
   .bulk-delete-copy small {
     overflow: hidden;
-    color: rgba(255, 232, 226, 0.66);
-    font-size: 0.68rem;
-    line-height: 1.2;
+    color: var(--text-muted);
+    font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -366,44 +329,46 @@
     align-items: center;
     justify-content: center;
     margin-left: auto;
-    padding: 0 0.42rem;
+    padding: 0 0.45rem;
     border-radius: 999px;
-    background: #ff8e79;
-    color: #3e1714;
-    font-size: 0.75rem;
-    font-weight: 900;
+    background: var(--success);
+    color: var(--surface);
+    font-size: 0.78rem;
+    font-weight: 800;
   }
+
+  /* ---- One row per file ---- */
 
   .upload-list {
     display: grid;
-    gap: 0.55rem;
+    gap: 0.5rem;
     padding: 0 0.7rem 0.8rem;
   }
 
   .upload-card {
     display: grid;
-    grid-template-columns: 4.25rem minmax(0, 1fr);
-    gap: 0.65rem;
-    padding: 0.58rem;
-    border-radius: 0.95rem;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
   }
 
   .upload-thumb {
     width: 4rem;
     height: 4rem;
     overflow: hidden;
-    border-radius: 0.75rem;
-    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-sm);
+    background: var(--surface-muted);
   }
 
   .upload-thumb img,
   .upload-thumb video {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    display: block;
   }
 
   .upload-body {
@@ -420,53 +385,32 @@
   .upload-heading {
     display: grid;
     min-width: 0;
-    gap: 0.28rem;
+    gap: 0.25rem;
   }
 
   .upload-name-button {
     max-width: 12rem;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: #fff9f3;
-    font-family: var(--font-ui);
-    font-size: 1rem;
-    font-weight: 700;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
     line-height: 1.2;
     text-align: left;
-    padding: 0;
-    background: transparent;
-    border: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .copy-pill {
     flex: 0 0 auto;
     padding: 0.15rem 0.45rem;
     border-radius: 999px;
-    color: #14231d;
-    background: #a4e4cd;
-    font-size: 0.68rem;
-    font-weight: 800;
-  }
-
-  .message,
-  .text-button {
-    color: rgba(255, 249, 243, 0.72);
-    font-size: 0.78rem;
-    line-height: 1.3;
-  }
-
-  .message {
-    margin-top: 0.35rem;
-  }
-
-  .text-button {
-    padding: 0;
-    text-decoration: none;
-  }
-
-  .text-button.strong {
-    color: #fff9f3;
+    background: var(--success-bg);
+    color: var(--success);
+    font-size: 0.7rem;
     font-weight: 700;
   }
 
@@ -474,67 +418,81 @@
     display: flex;
     align-items: center;
     gap: 0.42rem;
-    color: rgba(255, 249, 243, 0.58);
-    font-size: 0.68rem;
+    color: var(--text-muted);
+    font-size: 0.72rem;
   }
 
+  /* Status: indigo while working, green once safe, amber or red when it needs you. */
   .status-badge {
     display: inline-flex;
     align-items: center;
     min-height: 1.25rem;
-    padding: 0.1rem 0.42rem;
-    border: 1px solid rgba(237, 184, 103, 0.3);
+    padding: 0.05rem 0.45rem;
     border-radius: 999px;
-    background: rgba(237, 184, 103, 0.12);
-    color: #ffd395;
-    font-size: 0.64rem;
-    font-weight: 800;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.68rem;
+    font-weight: 700;
   }
 
   .status-badge.complete,
   .status-badge.duplicate {
-    border-color: rgba(92, 200, 160, 0.32);
-    background: rgba(92, 200, 160, 0.13);
-    color: #a4e4cd;
+    background: var(--success-bg);
+    color: var(--success);
   }
 
-  .status-badge.failed,
   .status-badge.cancelled {
-    border-color: rgba(255, 124, 102, 0.34);
-    background: rgba(255, 124, 102, 0.14);
-    color: #ffbcaf;
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+
+  .status-badge.failed {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+
+  .message {
+    margin-top: 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.3;
   }
 
   .success {
-    color: #a4e4cd;
+    color: var(--success);
   }
 
   .warning {
-    color: #ffd395;
+    color: var(--warning);
   }
 
   .error-text {
-    color: #ffbcaf;
+    color: var(--danger);
   }
 
-  .status-dot.complete,
-  .status-dot.duplicate {
-    background: #5cc8a0;
-    box-shadow: 0 0 0 4px rgba(92, 200, 160, 0.16);
-  }
-
-  .status-dot.failed,
-  .status-dot.cancelled {
-    background: #ff7c66;
-    box-shadow: 0 0 0 4px rgba(255, 124, 102, 0.16);
-  }
+  /* ---- Row buttons ---- */
 
   .upload-card-actions {
     display: flex;
-    align-items: center;
-    gap: 0.42rem;
-    margin-top: 0.45rem;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.45rem;
+  }
+
+  .text-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
+  .text-button.strong {
+    color: var(--primary);
+    font-weight: 700;
   }
 
   .upload-action {
@@ -543,27 +501,24 @@
     height: 2.15rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 249, 243, 0.14);
-    border-radius: 0.65rem;
-    background: rgba(255, 249, 243, 0.07);
-    color: rgba(255, 249, 243, 0.82);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-muted);
     cursor: pointer;
-    text-decoration: none;
-    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+    transition: color 150ms ease-out, border-color 150ms ease-out;
   }
 
   .upload-action:hover,
   .upload-action:focus-visible {
-    border-color: rgba(255, 249, 243, 0.34);
-    background: rgba(255, 249, 243, 0.15);
-    color: #fff9f3;
+    border-color: var(--border-strong);
+    color: var(--text);
   }
 
   .upload-action.danger:hover,
   .upload-action.danger:focus-visible {
-    border-color: rgba(255, 124, 102, 0.55);
-    background: rgba(255, 124, 102, 0.17);
-    color: #ffbcaf;
+    border-color: var(--danger);
+    color: var(--danger);
   }
 
   .upload-action svg {
@@ -577,18 +532,14 @@
   }
 
   @media (min-width: 720px) {
-
-    .upload-panel {
-      padding: 1.2rem;
-    }
-
     .upload-panel {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
+      padding: 1.2rem;
     }
 
     .upload-copy {
       grid-column: 1 / -1;
     }
-}
+  }
 </style>

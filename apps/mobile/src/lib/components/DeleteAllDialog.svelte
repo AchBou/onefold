@@ -6,11 +6,11 @@
 <div class="dialog-backdrop" role="presentation" onclick={(event) => event.currentTarget === event.target && onCancel()}>
   <dialog open class="confirm-dialog" aria-labelledby="delete-all-title" aria-describedby="delete-all-copy">
     <div class="dialog-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" /></svg>
+      <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 12.5l2 2 3.5-4" /></svg>
     </div>
-    <p class="eyebrow">Phone storage</p>
-    <h2 id="delete-all-title">Delete {count} files?</h2>
-    <p id="delete-all-copy">These uploaded files will be removed from your phone. Your saved copies in the vault will remain.</p>
+    <p class="eyebrow">Free up space</p>
+    <h2 id="delete-all-title">Delete {count} {count === 1 ? 'file' : 'files'} from this phone?</h2>
+    <p id="delete-all-copy">They are safe in your vault, checked byte for byte. Only the copies on this phone are deleted.</p>
     <div class="dialog-actions">
       <button class="secondary-button" type="button" onclick={onCancel}>Cancel</button>
       <button class="danger-button" type="button" onclick={onConfirm}>Delete files</button>
@@ -19,16 +19,6 @@
 </div>
 
 <style>
-  .dialog-icon svg {
-    width: 1.05rem;
-    height: 1.05rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
   .dialog-backdrop {
     position: fixed;
     inset: 0;
@@ -36,43 +26,51 @@
     display: grid;
     place-items: center;
     padding: 1.25rem;
-    background: rgba(18, 13, 10, 0.62);
-    backdrop-filter: blur(8px);
+    background: rgba(11, 12, 15, 0.55);
+    backdrop-filter: blur(6px);
   }
 
   .confirm-dialog {
     width: min(100%, 23rem);
     padding: 1.25rem;
-    border: 1px solid rgba(255, 249, 243, 0.14);
-    border-radius: 1.2rem;
-    background: #241b17;
-    color: #fff9f3;
-    box-shadow: 0 24px 70px rgba(12, 8, 5, 0.42);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-float);
   }
 
   .dialog-icon {
     display: grid;
-    width: 2.8rem;
-    height: 2.8rem;
+    width: 2.6rem;
+    height: 2.6rem;
     place-items: center;
-    margin-bottom: 1rem;
-    border: 1px solid rgba(255, 124, 102, 0.34);
-    border-radius: 0.8rem;
-    background: rgba(255, 124, 102, 0.14);
-    color: #ffbcaf;
+    margin-bottom: 0.9rem;
+    border-radius: var(--radius-md);
+    background: var(--success-bg);
+    color: var(--success);
+  }
+
+  .dialog-icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
   }
 
   .confirm-dialog h2 {
-    margin: 0.35rem 0 0.55rem;
-    font-family: var(--font-display);
-    font-size: 1.55rem;
-    line-height: 1;
+    margin: 0.2rem 0 0.5rem;
+    font-size: 1.3rem;
+    line-height: 1.2;
   }
 
   .confirm-dialog > p:not(.eyebrow) {
     margin: 0;
-    color: rgba(255, 249, 243, 0.7);
-    font-size: 0.84rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
     line-height: 1.5;
   }
 
@@ -84,13 +82,13 @@
   }
 
   .danger-button {
-    min-height: 3rem;
-    border: 1px solid rgba(255, 124, 102, 0.45);
+    min-height: 2.9rem;
+    border: 0;
     border-radius: 999px;
-    background: #ff806b;
-    color: #3e1714;
+    background: var(--danger);
+    color: var(--surface);
     font: inherit;
-    font-weight: 800;
+    font-weight: 700;
     cursor: pointer;
   }
 </style>
