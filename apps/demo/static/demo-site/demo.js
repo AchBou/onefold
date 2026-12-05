@@ -295,7 +295,22 @@ async function startOver() {
 	for (const key of Object.keys(localStorage)) {
 		if (key.startsWith('onefold') || key.startsWith('hg.')) localStorage.removeItem(key);
 	}
+	await forgetPhoneUploads();
 	location.reload();
+}
+
+/**
+ * The phone app keeps its list of uploads in its own IndexedDB database. Without this, rows
+ * saved before Start over would stay on the phone and point at files the vault no longer has.
+ */
+async function forgetPhoneUploads() {
+	// The phone frame holds the database open, and an open database cannot be deleted.
+	for (const frame of document.querySelectorAll('iframe')) frame.remove();
+
+	await new Promise((resolve) => {
+		const request = indexedDB.deleteDatabase('onefold-mobile');
+		request.onsuccess = request.onerror = request.onblocked = () => resolve(undefined);
+	});
 }
 
 /** Shows the links set in SITE_LINKS, and the sections that need them. */
