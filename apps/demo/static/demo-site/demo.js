@@ -293,7 +293,7 @@ async function startOver() {
 	button.disabled = true;
 	await fetch('/demo-world/reset', { method: 'POST' });
 	for (const key of Object.keys(localStorage)) {
-		if (key.startsWith('onefold-') || key.startsWith('hg.')) localStorage.removeItem(key);
+		if (key.startsWith('onefold') || key.startsWith('hg.')) localStorage.removeItem(key);
 	}
 	location.reload();
 }
