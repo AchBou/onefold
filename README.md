@@ -15,6 +15,7 @@ Onefold is a hash-based media library with three clients and one shared backend:
 - `apps/mobile/`: private Capacitor + SvelteKit mobile client for browse plus upload
 - `apps/desktop/`: private Tauri desktop uploader for folder watching, duplicate detection, repair, and thumbnail generation
 - `backend/`: AWS SAM backend for metadata, random browse, asset integrity, and presigned uploads
+- `apps/demo/`: a live demo of all three apps in one page, against a pretend vault that runs in the browser (no AWS needed; see [apps/demo/README.md](apps/demo/README.md))
 
 ## Current State
 
@@ -42,6 +43,7 @@ Implemented user-facing flows:
 apps/web/
 apps/mobile/
 apps/desktop/
+apps/demo/
 backend/
 docs/
 ```

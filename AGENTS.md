@@ -7,6 +7,7 @@ This repository contains Onefold, a self-hosted private media vault that stores 
 - `apps/web/` is the SvelteKit web vault (passphrase-protected) for browsing, viewing a single item, and Rediscover (random).
 - `apps/mobile/` is the private Capacitor + SvelteKit mobile client. On first launch it asks which vault (checked with `GET /auth/vault`), then the passphrase; "Change" on the unlock screen picks another vault. After unlocking it opens on Browse; a Browse/Add switch in the header leads to uploads.
 - `apps/desktop/` is the Tauri 2 desktop uploader app. It watches a local folder, hashes image files, checks backend metadata for duplicates, uploads originals and thumbnails through server-issued presigned URLs, and never talks to AWS directly. Once the server confirms an item is complete, it can move the local file to the Recycle Bin (`move_uploaded_to_recycle_bin` re-hashes the file and only touches files directly in the synced folder), so files do not stay duplicated on the PC. "After upload: Move to Recycle Bin" is the default; in that mode files a scan finds already in the vault, and repaired files, leave the PC too.
+- `apps/demo/` is the public live demo: one page with the three apps in frames, against a pretend vault that runs in the visitor's browser (a service worker in `src/vault/`). See `apps/demo/README.md`.
 - `backend/` is the AWS SAM backend. It defines Lambda handlers, API Gateway HTTP routes, DynamoDB access, sample events, and Jest tests.
 - `docs/` contains project planning notes and improvement tasks.
 - `.junie/` contains IDE/assistant-facing development guidelines.
@@ -54,6 +55,17 @@ npm run check
 npm run test
 npm run cap:sync
 npm run cap:open:android
+```
+
+Live demo:
+
+```bash
+cd apps/demo
+npm install
+npm run build       # builds web, desktop (--mode demo) and phone (--mode demo) into dist/
+npm run build:site  # only the service worker and static/, reusing the app builds
+npm run serve       # http://localhost:5180
+npm run test        # the pretend vault's rules
 ```
 
 Serverless app:
@@ -117,6 +129,7 @@ Do not commit real AWS credentials, local `.env` files, generated SAM build fold
 - The backend runs three Lambdas (`AuthFunction`, `ReadFunction`, `WriteFunction`) that route by `event.routeKey`. A new route needs an `HttpApi` event in `template.yaml` and an entry in the matching `src/functions/*.mjs` route table; a unit test checks they match. Do not add per-route Lambdas back.
 - Backend layout: `src/http/` (request helpers, responses, router, `defineRoute`), `src/auth/` (caller strategies, the `Access` table, passphrase login), `src/devices/` (device tokens and repository), `src/items/` (items repository, storage keys, tags, browse, deletion), `src/handlers/` (one route's logic each), `src/functions/` (route tables). Write handlers with `defineRoute({ name, method, access, handle })` and pick access from `Access`; keep DynamoDB calls in the repositories.
 - Code style for all apps: plain, mid-level code that a person can follow. Name things for what they mean, keep a short comment at the top of each module saying what it is for, and prefer a small well-known pattern (factory, repository, strategy, facade) over clever tricks.
+- Live demo: the desktop and phone apps reach native code only through their Tauri and Capacitor packages. Built with `--mode demo`, their `vite.config.js` swaps those packages for stand-ins in `apps/desktop/src/demo/` and `apps/mobile/src/demo/`, which talk to the demo's service worker. When a vault route's answer, a Tauri command or the OnefoldMedia plugin changes, change its stand-in too (`apps/demo/src/vault/vaultRoutes.js`, `apps/desktop/src/demo/tauri/`, `apps/mobile/src/demo/capacitor/`). Load app assets through `asset()` from `$app/paths`, since the demo serves the apps under `/desktop` and `/phone`. Demo builds go to `apps/demo/.app-builds` (`ONEFOLD_BUILD_DIR`), never to an app's own `build/`.
 - Do not reintroduce deleted legacy backend scripts unless there is a specific migration reason.
 
 ## Verification Expectations
@@ -126,6 +139,7 @@ Choose checks based on the area changed:
 - Frontend UI or routing: run `npm run check` and `npm run build` in `apps/web/`; run `npm run test` when behavior changes are testable, and `npm run test:e2e` (first time: `npx playwright install chromium`) after UI changes. E2E tests use the mock gallery, never the real Vault.
 - Mobile app UI or routing: run `npm run check` (svelte-check) and `npm run test` in `apps/mobile/`; run `npm run cap:sync` when changing Capacitor-facing behavior or native plugin wiring.
 - Desktop Svelte code: run `npm run check` and `npm run test` in `apps/desktop/`; run `npm run build` for frontend bundle changes and `npm run tauri -- build` when Tauri packaging or bundled resources change.
+- Live demo, or a stand-in in `apps/*/src/demo/`: run `npm run test` and `npm run build` in `apps/demo/`, then try it with `npm run serve`.
 - Tauri Rust code: run `cargo check` and `cargo test --lib` in `apps/desktop/src-tauri/`.
 - Serverless handlers: run `npm run test` in `backend/`; run `npm run build` (not bare `sam build`) after template or dependency changes. Functions are bundled with esbuild (`Metadata` in `template.yaml`): each is one file named after its `src/functions/*.mjs` entry, and the handler is `<name>.handler`.
 
