@@ -24,7 +24,7 @@
     padding: 0.35rem 0.4rem 0.35rem 1rem;
     font-size: 0.88rem;
     color: #f9fafb;
-    background-color: #111827;
+    background-color: #171a20;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -42,14 +42,14 @@
     padding: 0.25rem 0.7rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #93c5fd;
+    color: #a3adf8;
     background: none;
     border: none;
     box-shadow: none;
   }
 
   .toast-undo:hover {
-    color: #bfdbfe;
+    color: #c5cbfa;
     background-color: rgba(255, 255, 255, 0.08);
   }
 

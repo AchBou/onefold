@@ -70,7 +70,7 @@
   }
 
   .watch-grid li.current .tile {
-    outline: 3px solid #3b82f6;
+    outline: 3px solid var(--primary);
   }
 
   .tile {
@@ -82,7 +82,7 @@
     border: none;
     border-radius: 6px;
     overflow: hidden;
-    background-color: #e5e7eb;
+    background-color: var(--surface-muted);
   }
 
   .tile img {
@@ -114,7 +114,7 @@
 
   .watch-empty {
     text-align: center;
-    color: #666;
+    color: var(--text-muted);
     font-size: 0.9rem;
   }
 
@@ -122,13 +122,4 @@
     height: 1px;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .tile {
-      background-color: #3f3f46;
-    }
-
-    .watch-empty {
-      color: #9ca3af;
-    }
-  }
 </style>

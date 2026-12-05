@@ -151,7 +151,7 @@
 
   .deleted-sub {
     font-size: 0.82rem;
-    color: #6b7280;
+    color: var(--text-muted);
   }
 
   .back-button {
@@ -161,14 +161,14 @@
 
   .watch-error {
     margin: 0;
-    color: #b91c1c;
+    color: var(--danger);
     font-size: 0.85rem;
   }
 
   .watch-notice {
     margin: 0;
     font-size: 0.85rem;
-    color: #047857;
+    color: var(--success);
   }
 
   .link-button {
@@ -184,13 +184,4 @@
     background: none;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .watch-error {
-      color: #fca5a5;
-    }
-
-    .deleted-sub {
-      color: #9ca3af;
-    }
-  }
 </style>

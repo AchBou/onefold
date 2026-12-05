@@ -37,7 +37,7 @@
 
   .notice {
     background: var(--success-bg);
-    color: var(--success-text);
+    color: var(--success);
   }
 
   p {

@@ -3,6 +3,7 @@
   // fields given as children. The fields' look (labels, inputs, the button, an error line)
   // is set here once, so the two screens match.
   import type { Snippet } from "svelte";
+  import { asset } from "$app/paths";
 
   let {
     title,
@@ -24,7 +25,7 @@
 
 <main class="setup">
   <form class="card" onsubmit={handleSubmit}>
-    <img class="logo" src="/brand/onefold.svg" alt="" width="72" height="72" />
+    <img class="logo" src={asset("/brand/onefold.svg")} alt="" width="72" height="72" />
     <h1>{title}</h1>
     <p class="intro">{intro}</p>
     {@render children()}
@@ -108,7 +109,7 @@
     border: none;
     border-radius: 8px;
     background: var(--primary);
-    color: white;
+    color: var(--on-primary);
     font-size: 0.95rem;
     font-weight: 600;
     cursor: pointer;

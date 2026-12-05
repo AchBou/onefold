@@ -53,7 +53,7 @@
   .list-tab.selected {
     border-color: var(--primary);
     background: var(--primary);
-    color: white;
+    color: var(--on-primary);
   }
 
   .list-tab.alert:not(.selected) {

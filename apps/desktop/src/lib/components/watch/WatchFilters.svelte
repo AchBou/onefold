@@ -65,13 +65,13 @@
     border-radius: 9999px;
     background-color: transparent;
     color: inherit;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong);
   }
 
   .filter-chip.selected {
-    background-color: #3b82f6;
-    border-color: #3b82f6;
-    color: white;
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
   }
 
   .filter-chip.untagged:not(.selected) {
@@ -101,7 +101,7 @@
     gap: 0.35rem;
     padding: 0.25rem 0.7rem;
     font-size: 0.82rem;
-    color: #6b7280;
+    color: var(--text-muted);
     background: none;
     border: none;
     box-shadow: none;
@@ -109,7 +109,7 @@
 
   .quiet-button:hover {
     color: inherit;
-    background-color: rgba(127, 127, 127, 0.12);
+    background-color: var(--surface-muted);
   }
 
   .quiet-button :global(svg) {
@@ -117,9 +117,4 @@
     height: 16px;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .quiet-button {
-      color: #9ca3af;
-    }
-  }
 </style>

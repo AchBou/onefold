@@ -245,7 +245,7 @@
     padding: 0 0.45rem;
     border-radius: 999px;
     background: var(--success-bg);
-    color: var(--success-text);
+    color: var(--success);
     font-size: 0.72rem;
   }
 

@@ -152,9 +152,9 @@
     gap: 0.15rem;
     padding: 0.1rem 0.25rem 0.1rem 0.55rem;
     font-size: 0.8rem;
-    color: #1e3a8a;
-    background-color: #dbeafe;
-    border: 1px solid #93c5fd;
+    color: var(--primary);
+    background-color: var(--primary-soft);
+    border: 1px solid var(--primary-soft);
     border-radius: 9999px;
     white-space: nowrap;
   }
@@ -173,26 +173,26 @@
   }
 
   .chip-remove:hover:not(:disabled) {
-    background-color: #bfdbfe;
+    background-color: var(--border-strong);
   }
 
   .bubble {
     padding: 0.12rem 0.55rem;
     font-size: 0.78rem;
     font-weight: 500;
-    color: #334155;
+    color: var(--text-muted);
     background-color: transparent;
-    border: 1px dashed #94a3b8;
+    border: 1px dashed var(--border-strong);
     border-radius: 9999px;
     cursor: pointer;
     white-space: nowrap;
   }
 
   .bubble:hover {
-    color: #1e3a8a;
-    background-color: #dbeafe;
+    color: var(--primary);
+    background-color: var(--primary-soft);
     border-style: solid;
-    border-color: #93c5fd;
+    border-color: var(--primary-soft);
   }
 
   input {
@@ -200,9 +200,9 @@
     min-width: 6rem;
     padding: 0.3rem 0.5rem;
     font-size: 0.85rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
-    background-color: #fff;
+    background-color: var(--surface-muted);
     color: inherit;
   }
 
@@ -218,39 +218,7 @@
 
   .tag-error {
     font-size: 0.75rem;
-    color: #b91c1c;
+    color: var(--danger);
   }
 
-  @media (prefers-color-scheme: dark) {
-    .chip {
-      color: #dbeafe;
-      background-color: #1e3a8a;
-      border-color: #3b82f6;
-    }
-
-    .chip-remove:hover:not(:disabled) {
-      background-color: #1d4ed8;
-    }
-
-    .bubble {
-      color: #cbd5e1;
-      border-color: #64748b;
-    }
-
-    .bubble:hover {
-      color: #dbeafe;
-      background-color: #1e3a8a;
-      border-color: #3b82f6;
-    }
-
-    input {
-      background-color: #2a2a2a;
-      border-color: #555;
-      color: #eee;
-    }
-
-    .tag-error {
-      color: #fca5a5;
-    }
-  }
 </style>

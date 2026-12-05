@@ -23,7 +23,7 @@
   padding: 0.45rem 1rem;
   border: 1px solid var(--primary);
   background: var(--primary);
-  color: white;
+  color: var(--on-primary);
 }
 
 .primary-button:hover:not(:disabled) {
@@ -96,12 +96,12 @@
 
 .badge.success {
   background: var(--success-bg);
-  color: var(--success-text);
+  color: var(--success);
 }
 
 .badge.warning {
   background: var(--warning-bg);
-  color: var(--warning-text);
+  color: var(--warning);
 }
 
 .badge.danger {
@@ -110,6 +110,6 @@
 }
 
 .badge.info {
-  background: var(--info-bg);
-  color: var(--info-text);
+  background: var(--primary-soft);
+  color: var(--primary);
 }

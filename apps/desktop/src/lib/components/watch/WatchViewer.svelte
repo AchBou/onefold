@@ -94,7 +94,7 @@
     z-index: 50;
     display: flex;
     flex-direction: column;
-    background-color: #0a0a0c;
+    background-color: var(--stage);
     color: #eee;
   }
 
@@ -168,7 +168,7 @@
 
   .icon-button.danger:hover:not(:disabled) {
     color: #fff;
-    background-color: #dc2626;
+    background-color: #c9342b;
   }
 
   .icon-button:disabled {
@@ -200,14 +200,14 @@
 
   .viewer-tags :global(.bubble:hover) {
     color: #fff;
-    background-color: #1e3a8a;
-    border-color: #3b82f6;
+    background-color: #2b3490;
+    border-color: #5262e0;
   }
 
   .viewer-tags :global(.chip) {
-    color: #dbeafe;
-    background-color: #1e3a8a;
-    border-color: #3b82f6;
+    color: #d9ddfb;
+    background-color: #2b3490;
+    border-color: #5262e0;
   }
 
   .viewer-hint {

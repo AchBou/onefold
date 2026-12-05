@@ -1,48 +1,57 @@
-/* The desktop app's colours and base text styles, shared by every screen. */
-
-/* One font and a small palette: blue for the main action, neutral for the rest, red only
-   for deleting from the vault. */
+/*
+ * The desktop app's colours and base text styles, shared by every screen.
+ * The same colour tokens are in the website and the phone app; see docs/design.md.
+ *
+ * Fold indigo for the main action, green only for "safe in your vault", red only for
+ * deleting, neutral slate for everything else.
+ */
 :root {
-  --bg: #f3f4f6;
+  color-scheme: light dark;
+
+  --bg: #f5f6f8;
   --surface: #ffffff;
-  --surface-muted: #f9fafb;
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
-  --text: #111827;
-  --text-muted: #6b7280;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #dbeafe;
-  --danger: #dc2626;
-  --success-bg: #dcfce7;
-  --success-text: #166534;
-  --warning-bg: #ffedd5;
-  --warning-text: #9a3412;
-  --danger-bg: #fee2e2;
-  --info-bg: #e0f2fe;
-  --info-text: #075985;
+  --surface-muted: #eef0f3;
+  --border: #e2e5ea;
+  --border-strong: #cbd0d8;
+  --text: #14161f;
+  --text-muted: #5f6676;
+  --primary: #4353d6;
+  --primary-hover: #3644bf;
+  --primary-soft: #e8ebfc;
+  --on-primary: #ffffff;
+  --success: #138a5b;
+  --success-bg: #e3f5ec;
+  --warning: #b45309;
+  --warning-bg: #fef3c7;
+  --danger: #c9342b;
+  --danger-bg: #fde8e6;
+  --stage: #0b0c0f;
+
+  --font-ui: system-ui, "Segoe UI Variable Text", "Segoe UI", -apple-system, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #18181b;
-    --surface: #232326;
-    --surface-muted: #1c1c1f;
-    --border: #34343a;
-    --border-strong: #44444c;
-    --text: #f4f4f5;
-    --text-muted: #a1a1aa;
-    --primary: #3b82f6;
-    --primary-hover: #2563eb;
-    --primary-soft: #1e3a5f;
-    --danger: #f87171;
-    --success-bg: #14321f;
-    --success-text: #86efac;
-    --warning-bg: #3b2414;
-    --warning-text: #fdba74;
-    --danger-bg: #3a1f1f;
-    --info-bg: #0c2a3d;
-    --info-text: #7dd3fc;
+    --bg: #0f1115;
+    --surface: #171a20;
+    --surface-muted: #1d2028;
+    --border: #2a2e37;
+    --border-strong: #3a3f4b;
+    --text: #eceef2;
+    --text-muted: #9aa1ae;
+    --primary: #8c98f5;
+    --primary-hover: #a3adf8;
+    --primary-soft: #23284a;
+    --on-primary: #0f1115;
+    --success: #5bd69c;
+    --success-bg: #12301f;
+    --warning: #fbbf6a;
+    --warning-bg: #3a2a10;
+    --danger: #f28b82;
+    --danger-bg: #3a1c1a;
   }
 }
 
@@ -53,8 +62,16 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
   font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 button,
@@ -62,4 +79,9 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

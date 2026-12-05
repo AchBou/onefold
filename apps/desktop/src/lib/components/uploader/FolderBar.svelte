@@ -88,7 +88,7 @@
   }
 
   .watch-status.watching .watch-indicator {
-    background: #22c55e;
+    background: var(--success);
   }
 
   .after-upload {

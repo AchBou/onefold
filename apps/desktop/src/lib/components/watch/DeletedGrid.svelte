@@ -69,7 +69,7 @@
   }
 
   .deleted-card {
-    border: 1px solid rgba(127, 127, 127, 0.25);
+    border: 1px solid var(--border);
     border-radius: 8px;
     overflow: hidden;
   }
@@ -80,7 +80,7 @@
     width: 100%;
     aspect-ratio: 1;
     overflow: hidden;
-    background-color: #e5e7eb;
+    background-color: var(--surface-muted);
   }
 
   .tile img {
@@ -111,14 +111,14 @@
 
   .days-left {
     font-size: 0.8rem;
-    color: #6b7280;
+    color: var(--text-muted);
   }
 
   .restore-button {
     padding: 0.25rem 0.75rem;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #2563eb;
+    color: var(--primary);
     background: none;
     border: 1px solid currentColor;
     border-radius: 9999px;
@@ -126,33 +126,15 @@
   }
 
   .restore-button:hover:not(:disabled) {
-    color: white;
-    background-color: #2563eb;
-    border-color: #2563eb;
+    color: var(--on-primary);
+    background-color: var(--primary);
+    border-color: var(--primary);
   }
 
   .watch-empty {
     text-align: center;
-    color: #666;
+    color: var(--text-muted);
     font-size: 0.9rem;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .tile {
-      background-color: #3f3f46;
-    }
-
-    .days-left,
-    .watch-empty {
-      color: #9ca3af;
-    }
-
-    .restore-button {
-      color: #60a5fa;
-    }
-
-    .restore-button:hover:not(:disabled) {
-      color: white;
-    }
-  }
 </style>
