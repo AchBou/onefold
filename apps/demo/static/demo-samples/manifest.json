@@ -1,0 +1,294 @@
+{
+  "samples": [
+    {
+      "id": "aurora-1",
+      "file": "photos/aurora-1.jpg",
+      "thumb": "thumbs/aurora-1.jpeg",
+      "tags": [
+        "aurora"
+      ],
+      "startsOn": [
+        "vault",
+        "pc"
+      ]
+    },
+    {
+      "id": "aurora-2",
+      "file": "photos/aurora-2.jpg",
+      "thumb": "thumbs/aurora-2.jpeg",
+      "tags": [
+        "aurora"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "aurora-3",
+      "file": "photos/aurora-3.jpg",
+      "thumb": "thumbs/aurora-3.jpeg",
+      "tags": [
+        "aurora"
+      ],
+      "startsOn": [
+        "pc",
+        "phone"
+      ]
+    },
+    {
+      "id": "city-dusk-1",
+      "file": "photos/city-dusk-1.jpg",
+      "thumb": "thumbs/city-dusk-1.jpeg",
+      "tags": [
+        "city",
+        "dusk"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    },
+    {
+      "id": "city-dusk-2",
+      "file": "photos/city-dusk-2.jpg",
+      "thumb": "thumbs/city-dusk-2.jpeg",
+      "tags": [
+        "city",
+        "dusk"
+      ],
+      "startsOn": [
+        "vault",
+        "pc"
+      ]
+    },
+    {
+      "id": "city-dusk-3",
+      "file": "photos/city-dusk-3.jpg",
+      "thumb": "thumbs/city-dusk-3.jpeg",
+      "tags": [
+        "city",
+        "dusk"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "dunes-1",
+      "file": "photos/dunes-1.jpg",
+      "thumb": "thumbs/dunes-1.jpeg",
+      "tags": [
+        "dunes"
+      ],
+      "startsOn": [
+        "pc"
+      ]
+    },
+    {
+      "id": "dunes-2",
+      "file": "photos/dunes-2.jpg",
+      "thumb": "thumbs/dunes-2.jpeg",
+      "tags": [
+        "dunes"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    },
+    {
+      "id": "dunes-3",
+      "file": "photos/dunes-3.jpg",
+      "thumb": "thumbs/dunes-3.jpeg",
+      "tags": [
+        "dunes"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "forest-1",
+      "file": "photos/forest-1.jpg",
+      "thumb": "thumbs/forest-1.jpeg",
+      "tags": [
+        "forest"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "forest-2",
+      "file": "photos/forest-2.jpg",
+      "thumb": "thumbs/forest-2.jpeg",
+      "tags": [
+        "forest"
+      ],
+      "startsOn": [
+        "pc"
+      ]
+    },
+    {
+      "id": "forest-3",
+      "file": "photos/forest-3.jpg",
+      "thumb": "thumbs/forest-3.jpeg",
+      "tags": [
+        "forest"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    },
+    {
+      "id": "lake-1",
+      "file": "photos/lake-1.jpg",
+      "thumb": "thumbs/lake-1.jpeg",
+      "tags": [
+        "lake"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "lake-2",
+      "file": "photos/lake-2.jpg",
+      "thumb": "thumbs/lake-2.jpeg",
+      "tags": [
+        "lake"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "lake-3",
+      "file": "photos/lake-3.jpg",
+      "thumb": "thumbs/lake-3.jpeg",
+      "tags": [
+        "lake"
+      ],
+      "startsOn": [
+        "pc"
+      ]
+    },
+    {
+      "id": "mountains-1",
+      "file": "photos/mountains-1.jpg",
+      "thumb": "thumbs/mountains-1.jpeg",
+      "tags": [
+        "mountains"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    },
+    {
+      "id": "mountains-2",
+      "file": "photos/mountains-2.jpg",
+      "thumb": "thumbs/mountains-2.jpeg",
+      "tags": [
+        "mountains"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "mountains-3",
+      "file": "photos/mountains-3.jpg",
+      "thumb": "thumbs/mountains-3.jpeg",
+      "tags": [
+        "mountains"
+      ],
+      "startsOn": [
+        "vault"
+      ]
+    },
+    {
+      "id": "night-sky-1",
+      "file": "photos/night-sky-1.jpg",
+      "thumb": "thumbs/night-sky-1.jpeg",
+      "tags": [
+        "night",
+        "sky"
+      ],
+      "startsOn": [
+        "pc"
+      ]
+    },
+    {
+      "id": "night-sky-2",
+      "file": "photos/night-sky-2.jpg",
+      "thumb": "thumbs/night-sky-2.jpeg",
+      "tags": [
+        "night",
+        "sky"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    },
+    {
+      "id": "night-sky-3",
+      "file": "photos/night-sky-3.jpg",
+      "thumb": "thumbs/night-sky-3.jpeg",
+      "tags": [
+        "night",
+        "sky"
+      ],
+      "startsOn": []
+    },
+    {
+      "id": "sunset-sea-1",
+      "file": "photos/sunset-sea-1.jpg",
+      "thumb": "thumbs/sunset-sea-1.jpeg",
+      "tags": [
+        "sea",
+        "sunset"
+      ],
+      "startsOn": []
+    },
+    {
+      "id": "sunset-sea-2",
+      "file": "photos/sunset-sea-2.jpg",
+      "thumb": "thumbs/sunset-sea-2.jpeg",
+      "tags": [
+        "sea",
+        "sunset"
+      ],
+      "startsOn": []
+    },
+    {
+      "id": "sunset-sea-3",
+      "file": "photos/sunset-sea-3.jpg",
+      "thumb": "thumbs/sunset-sea-3.jpeg",
+      "tags": [
+        "sea",
+        "sunset"
+      ],
+      "startsOn": []
+    },
+    {
+      "id": "color-drift",
+      "file": "photos/color-drift.webm",
+      "thumb": "thumbs/color-drift.jpeg",
+      "tags": [
+        "video"
+      ],
+      "startsOn": [
+        "pc"
+      ]
+    },
+    {
+      "id": "sunset-drift",
+      "file": "photos/sunset-drift.mp4",
+      "thumb": "thumbs/sunset-drift.jpeg",
+      "tags": [
+        "video"
+      ],
+      "startsOn": [
+        "phone"
+      ]
+    }
+  ]
+}
