@@ -11,8 +11,10 @@
 		<title>Onefold</title>
 		<script>
 			// Discreet mode: neutral title from the first paint, before the app loads.
+			// ('hg.discreet' is the old name of the setting, moved by src/lib/privacy.svelte.js.)
 			try {
-				if (localStorage.getItem('hg.discreet') === '1') document.title = 'Notes';
+				const discreet = localStorage.getItem('onefold.discreet') ?? localStorage.getItem('hg.discreet');
+				if (discreet === '1') document.title = 'Notes';
 			} catch {}
 		</script>
 		%sveltekit.head%
