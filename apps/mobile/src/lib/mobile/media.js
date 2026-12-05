@@ -129,16 +129,22 @@ function blobFromCanvas(canvas) {
   });
 }
 
-function drawContainedImage(source, sourceWidth, sourceHeight, background = '#ffffff') {
-  const scale = Math.min(THUMBNAIL_SIZE / sourceWidth, THUMBNAIL_SIZE / sourceHeight);
+/**
+ * Draws a small copy of the picture with the same shape as the original: its longest side
+ * becomes THUMBNAIL_SIZE (never larger than the original). The canvas is exactly the size of
+ * the picture, so there are no bars around it; the grids crop thumbnails to their tiles.
+ *
+ * The background only shows through transparent parts (a PNG with see-through areas), because
+ * JPEG cannot store transparency.
+ */
+function drawScaledImage(source, sourceWidth, sourceHeight, background = '#ffffff') {
+  const scale = Math.min(1, THUMBNAIL_SIZE / sourceWidth, THUMBNAIL_SIZE / sourceHeight);
   const width = Math.max(1, Math.round(sourceWidth * scale));
   const height = Math.max(1, Math.round(sourceHeight * scale));
-  const x = Math.floor((THUMBNAIL_SIZE - width) / 2);
-  const y = Math.floor((THUMBNAIL_SIZE - height) / 2);
 
   const canvas = document.createElement('canvas');
-  canvas.width = THUMBNAIL_SIZE;
-  canvas.height = THUMBNAIL_SIZE;
+  canvas.width = width;
+  canvas.height = height;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -146,10 +152,10 @@ function drawContainedImage(source, sourceWidth, sourceHeight, background = '#ff
   }
 
   ctx.fillStyle = background;
-  ctx.fillRect(0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+  ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, x, y, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
 
   return canvas;
 }
@@ -230,7 +236,7 @@ async function createWebPreviewVideoThumbnail(file, signal) {
     await seekVideo(video, Math.min(Math.max(video.duration * 0.25, 0), Math.max(video.duration - 0.1, 0)));
     throwIfAborted(signal);
 
-    const canvas = drawContainedImage(video, video.videoWidth, video.videoHeight, '#111827');
+    const canvas = drawScaledImage(video, video.videoWidth, video.videoHeight, '#111827');
     return await blobFromCanvas(canvas);
   } finally {
     URL.revokeObjectURL(url);
@@ -282,7 +288,7 @@ export async function createThumbnail(file, { signal = null } = {}) {
   const image = await loadImageFromBlob(file);
   throwIfAborted(signal);
 
-  const canvas = drawContainedImage(
+  const canvas = drawScaledImage(
     image,
     image.naturalWidth || image.width,
     image.naturalHeight || image.height

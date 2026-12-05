@@ -208,7 +208,7 @@ public class OnefoldMediaPlugin extends Plugin {
                 return;
             }
 
-            thumbnail = drawContainedThumbnail(frame, maxDimension);
+            thumbnail = drawScaledThumbnail(frame, maxDimension);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             if (!thumbnail.compress(Bitmap.CompressFormat.JPEG, quality, output)) {
                 call.reject("Unable to encode JPEG thumbnail");
@@ -383,20 +383,23 @@ public class OnefoldMediaPlugin extends Plugin {
         }
     }
 
-    private Bitmap drawContainedThumbnail(Bitmap frame, int size) {
-        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+    /**
+     * Makes a small copy of the frame with the same shape as the video: its longest side becomes
+     * maxDimension (never larger than the frame). The bitmap is exactly the size of the picture,
+     * so there are no bars around it; the app's grids crop thumbnails to their tiles.
+     */
+    private Bitmap drawScaledThumbnail(Bitmap frame, int maxDimension) {
+        int sourceWidth = frame.getWidth();
+        int sourceHeight = frame.getHeight();
+        float scale = Math.min(1f, Math.min((float) maxDimension / sourceWidth, (float) maxDimension / sourceHeight));
+        int width = Math.max(1, Math.round(sourceWidth * scale));
+        int height = Math.max(1, Math.round(sourceHeight * scale));
+
+        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(output);
         canvas.drawColor(BACKGROUND_COLOR);
 
-        int sourceWidth = frame.getWidth();
-        int sourceHeight = frame.getHeight();
-        float scale = Math.min((float) size / sourceWidth, (float) size / sourceHeight);
-        int width = Math.max(1, Math.round(sourceWidth * scale));
-        int height = Math.max(1, Math.round(sourceHeight * scale));
-        int left = (size - width) / 2;
-        int top = (size - height) / 2;
-        Rect destination = new Rect(left, top, left + width, top + height);
-
+        Rect destination = new Rect(0, 0, width, height);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
         canvas.drawBitmap(frame, null, destination, paint);
         return output;
