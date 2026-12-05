@@ -140,7 +140,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 100;
-		background: #0b0d10;
+		background: var(--stage);
 		color: #f3f4f6;
 	}
 
@@ -274,7 +274,7 @@
 	}
 
 	.tag:hover {
-		background: rgba(231, 76, 60, 0.85);
+		background: #4353d6; /* Fold indigo; fixed, the stage is always dark */
 		border-color: transparent;
 	}
 

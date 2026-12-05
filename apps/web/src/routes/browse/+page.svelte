@@ -232,14 +232,14 @@
 		<div class="state">
 			<p>{error}</p>
 			<div class="actions">
-				<button type="button" class="primary-action" onclick={retryInitialLoad}>Try again</button>
+				<button type="button" class="button primary" onclick={retryInitialLoad}>Try again</button>
 			</div>
 		</div>
 	{:else if images.length === 0 && isFiltered}
 		<div class="state">
 			<p>{filter.untagged ? 'Everything is tagged.' : 'Nothing has all of these tags.'}</p>
 			<div class="actions">
-				<button type="button" class="primary-action" onclick={() => applyFilter({ tags: [], untagged: false })}>Show everything</button>
+				<button type="button" class="button primary" onclick={() => applyFilter({ tags: [], untagged: false })}>Show everything</button>
 			</div>
 		</div>
 	{:else if images.length === 0}
@@ -268,13 +268,13 @@
 				<div class="state compact">
 					<p>{loadMoreError}</p>
 					<div class="actions">
-						<button type="button" class="primary-action" onclick={() => fetchPage({ cursor: nextCursor })}>Try again</button>
+						<button type="button" class="button primary" onclick={() => fetchPage({ cursor: nextCursor })}>Try again</button>
 					</div>
 				</div>
 			{:else if !hasMore}
 				<div class="end-state">
 					<span>That's everything{isFiltered ? ' with these tags' : ''}.</span>
-					<button type="button" class="secondary-action" onclick={() => { window.scrollTo({ top: 0 }); retryInitialLoad(); }}>Shuffle again</button>
+					<button type="button" class="button" onclick={() => { window.scrollTo({ top: 0 }); retryInitialLoad(); }}>Shuffle again</button>
 				</div>
 			{/if}
 
@@ -310,6 +310,8 @@
 		white-space: nowrap;
 	}
 
+	/* ---- Tag filter ---- */
+
 	.tag-bar {
 		display: flex;
 		flex-wrap: wrap;
@@ -319,20 +321,19 @@
 	}
 
 	.tag-chip {
-		padding: 6px 14px;
+		padding: 5px 13px;
 		border-radius: 999px;
-		border: 1px solid rgba(44, 62, 80, 0.18);
-		background: white;
-		color: #2c3e50;
-		font-family: 'Montserrat', sans-serif;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
-		transition: background-color 0.15s, border-color 0.15s;
+		transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 	}
 
 	.tag-chip:hover {
-		border-color: rgba(44, 62, 80, 0.4);
+		background: var(--surface-muted);
 	}
 
 	.tag-chip.dashed:not(.selected) {
@@ -340,42 +341,42 @@
 	}
 
 	.tag-chip.selected {
-		background-color: #e74c3c;
-		border-color: #e74c3c;
-		color: white;
+		background: var(--primary-soft);
+		border-color: var(--primary);
+		color: var(--primary);
 	}
 
 	.tag-count {
 		margin-left: 4px;
 		font-weight: 500;
-		opacity: 0.7;
+		opacity: 0.65;
 	}
+
+	/* ---- Grid ---- */
 
 	.gallery {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-		gap: 10px;
+		gap: 8px;
 	}
 
 	.tile {
 		display: block;
-		border-radius: 10px;
+		border-radius: var(--radius-md);
 		text-decoration: none;
 	}
 
-	.tile:focus-visible {
-		outline: 3px solid #e74c3c;
-		outline-offset: 2px;
-	}
+	/* ---- Loading, empty and error states ---- */
 
 	.state {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
+		gap: 12px;
 		min-height: 40vh;
 		text-align: center;
-		color: #4b5563;
+		color: var(--text-muted);
 	}
 
 	.state.compact {
@@ -385,66 +386,14 @@
 
 	.state p {
 		margin: 0;
-		font-size: 1.05rem;
-	}
-
-	.spinner {
-		border: 4px solid rgba(0, 0, 0, 0.1);
-		border-radius: 50%;
-		border-top: 4px solid #e74c3c;
-		width: 36px;
-		height: 36px;
-		animation: spin 1s linear infinite;
-	}
-
-	.spinner.small {
-		width: 24px;
-		height: 24px;
-		border-width: 3px;
-		margin: 8px auto;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
+		font-size: 1.02rem;
 	}
 
 	.actions {
 		display: flex;
 		justify-content: center;
 		gap: 10px;
-		margin-top: 16px;
-	}
-
-	.primary-action,
-	.secondary-action {
-		padding: 9px 18px;
-		border-radius: 999px;
-		cursor: pointer;
-		font-weight: 700;
-		font-family: 'Montserrat', sans-serif;
-		font-size: 0.9rem;
-	}
-
-	.primary-action {
-		background-color: #e74c3c;
-		color: white;
-		border: none;
-	}
-
-	.primary-action:hover {
-		background-color: #c0392b;
-	}
-
-	.secondary-action {
-		background-color: white;
-		color: #2c3e50;
-		border: 1px solid rgba(44, 62, 80, 0.2);
-	}
-
-	.secondary-action:hover {
-		border-color: rgba(44, 62, 80, 0.4);
+		margin-top: 4px;
 	}
 
 	.load-more-area {
@@ -456,7 +405,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 12px;
-		color: #6b7280;
+		color: var(--text-muted);
 		font-size: 0.95rem;
 	}
 
@@ -468,12 +417,12 @@
 	@media (max-width: 600px) {
 		.gallery {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 4px;
+			gap: 3px;
 		}
 
 		.tile,
 		.tile :global(.thumbnail) {
-			border-radius: 4px;
+			border-radius: 3px;
 		}
 
 		.tag-bar {

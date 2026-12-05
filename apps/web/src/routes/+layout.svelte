@@ -52,8 +52,8 @@
 		{#if privacy.discreet}
 			<span class="wordmark neutral">Gallery</span>
 		{:else}
-			<img class="logo-mark" src="/brand/onefold.svg" alt="" width="40" height="40" />
-			<h1 class="wordmark">ONEFOLD</h1>
+			<img class="logo-mark" src="/brand/onefold.svg" alt="" width="32" height="32" />
+			<h1 class="wordmark">onefold</h1>
 		{/if}
 	</a>
 
@@ -98,24 +98,6 @@
 {/if}
 
 <style>
-	:global(body) {
-		margin: 0;
-		padding: 0;
-		font-family: 'Poppins', sans-serif;
-		background-color: #f5f5f5;
-		color: #333;
-		line-height: 1.6;
-		font-size: 16px;
-		font-weight: 400;
-	}
-
-	:global(h1, h2, h3, h4, h5, h6) {
-		font-family: 'Montserrat', sans-serif;
-		line-height: 1.2;
-		margin-top: 0;
-		font-weight: 700;
-	}
-
 	header {
 		position: sticky;
 		top: 0;
@@ -123,66 +105,65 @@
 		display: flex;
 		align-items: center;
 		gap: 20px;
-		padding: 8px 16px;
-		background-color: #2c3e50;
-		color: white;
-		box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+		padding: 10px 20px;
+		background: color-mix(in srgb, var(--surface) 88%, transparent);
+		backdrop-filter: blur(12px);
+		border-bottom: 1px solid var(--border);
 	}
 
 	.title-link {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 10px;
+		color: var(--text);
 		text-decoration: none;
 	}
 
 	.logo-mark {
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 32px;
+		height: 32px;
 		flex: 0 0 auto;
 	}
 
 	.wordmark {
-		color: #e74c3c;
-		text-transform: uppercase;
-		font-family: 'Montserrat', sans-serif;
-		font-size: 1.35rem;
-		font-weight: 800;
 		margin: 0;
-		letter-spacing: 2px;
+		font-size: 1.25rem;
+		font-weight: 650;
+		letter-spacing: -0.02em;
 		white-space: nowrap;
 	}
 
 	.wordmark.neutral {
-		color: #e5e7eb;
-		text-transform: none;
-		letter-spacing: 0;
-		font-weight: 700;
+		color: var(--text-muted);
+		font-weight: 600;
 	}
 
 	.main-nav {
 		display: flex;
-		gap: 4px;
+		gap: 2px;
+		padding: 3px;
+		border-radius: 999px;
+		background: var(--surface-muted);
 	}
 
 	.main-nav a {
-		padding: 6px 14px;
+		padding: 5px 14px;
 		border-radius: 999px;
-		color: #d1d5db;
-		font-family: 'Montserrat', sans-serif;
+		color: var(--text-muted);
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: 0.9rem;
 		text-decoration: none;
+		transition: color 0.15s ease-out, background-color 0.15s ease-out;
 	}
 
 	.main-nav a:hover {
-		color: white;
-		background: rgba(255, 255, 255, 0.1);
+		color: var(--text);
 	}
 
 	.main-nav a.active {
-		color: white;
-		background: rgba(255, 255, 255, 0.16);
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 1px 3px rgba(15, 17, 21, 0.12);
 	}
 
 	.privacy-tools {
@@ -199,20 +180,20 @@
 		border: none;
 		border-radius: 999px;
 		background: transparent;
-		color: #cbd5e1;
-		font: inherit;
+		color: var(--text-muted);
 		font-size: 0.85rem;
+		font-weight: 500;
 		cursor: pointer;
 	}
 
 	.icon-button:hover {
-		color: white;
-		background: rgba(255, 255, 255, 0.1);
+		color: var(--text);
+		background: var(--surface-muted);
 	}
 
 	.icon-button.on {
-		color: white;
-		background: rgba(255, 255, 255, 0.16);
+		color: var(--primary);
+		background: var(--primary-soft);
 	}
 
 	.icon-button svg {
@@ -226,7 +207,7 @@
 	}
 
 	.main {
-		padding: 16px;
+		padding: 16px 20px;
 		max-width: 1680px;
 		margin: 0 auto;
 	}
@@ -237,19 +218,19 @@
 		inset: 0;
 		z-index: 1000;
 		border: none;
-		background: #f5f5f5;
+		background: var(--bg);
 		cursor: default;
 	}
 
 	@media (max-width: 640px) {
 		header {
 			gap: 10px;
-			padding: 6px 10px;
+			padding: 8px 12px;
 		}
 
 		.logo-mark {
-			width: 2rem;
-			height: 2rem;
+			width: 28px;
+			height: 28px;
 		}
 
 		.wordmark:not(.neutral) {

@@ -32,7 +32,7 @@
         aspect-ratio: 4 / 5;
         overflow: hidden;
         border-radius: 10px;
-        background: #1f2937;
+        background: var(--surface-muted);
     }
 
     img,
@@ -50,7 +50,7 @@
     }
 
     .fallback {
-        background: linear-gradient(160deg, #1d2734, #101722 70%);
+        background: var(--surface-muted);
     }
 
     .video-badge {

@@ -17,7 +17,7 @@ test('the site opens on Browse with every item and the tag filters', async ({ pa
 	await page.goto('/');
 
 	await expect(page).toHaveURL(/\/browse$/);
-	await expect(page.locator('h1.wordmark')).toHaveText('ONEFOLD');
+	await expect(page.locator('h1.wordmark')).toHaveText('onefold');
 	await expect(tiles(page)).toHaveCount(6);
 	await expect(chip(page, 'All')).toHaveAttribute('aria-pressed', 'true');
 });

@@ -58,18 +58,19 @@
 {:else}
     <div class="dark">
         {#if isLoading}
-            <div class="spinner"></div>
+            <div class="spinner on-stage"></div>
         {:else}
             <p>{error}</p>
             <div class="actions">
-                <button type="button" onclick={loadItem}>Try again</button>
-                <a href="/browse">Browse</a>
+                <button type="button" class="button on-stage" onclick={loadItem}>Try again</button>
+                <a class="button on-stage" href="/browse">Browse</a>
             </div>
         {/if}
     </div>
 {/if}
 
 <style>
+    /* Loading or failing to load: the same dark stage the viewer uses. */
     .dark {
         position: fixed;
         inset: 0;
@@ -79,10 +80,10 @@
         align-items: center;
         justify-content: center;
         gap: 16px;
-        background: #0b0d10;
+        padding: 24px;
+        background: var(--stage);
         color: #d1d5db;
         text-align: center;
-        padding: 24px;
     }
 
     p {
@@ -92,33 +93,5 @@
     .actions {
         display: flex;
         gap: 10px;
-    }
-
-    button,
-    a {
-        padding: 9px 18px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: transparent;
-        color: #f3f4f6;
-        font: inherit;
-        font-weight: 600;
-        text-decoration: none;
-        cursor: pointer;
-    }
-
-    .spinner {
-        border: 4px solid rgba(255, 255, 255, 0.15);
-        border-top-color: #e74c3c;
-        border-radius: 50%;
-        width: 36px;
-        height: 36px;
-        animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
     }
 </style>

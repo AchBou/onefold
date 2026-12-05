@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">Onefold logo</title>
-  <desc id="desc">Two photo cards folding into one, with a check mark, on a deep teal badge.</desc>
+  <desc id="desc">A duplicate photo card fading behind the one card that stays, with a folded corner and a check, on an indigo badge.</desc>
   <defs>
     <linearGradient id="of-bg" x1="60" y1="40" x2="452" y2="472" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1f7a74" />
-      <stop offset="1" stop-color="#0c3b3a" />
+      <stop offset="0" stop-color="#5262e0" />
+      <stop offset="1" stop-color="#2b3490" />
     </linearGradient>
   </defs>
   <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#of-bg)" />
@@ -12,6 +12,7 @@
   <rect x="128" y="112" width="208" height="264" rx="28" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="20" stroke-dasharray="34 22" transform="rotate(-10 232 244)" />
   <!-- the one copy that stays, with a folded corner -->
   <path d="M196 144 h124 l72 72 v164 a28 28 0 0 1 -28 28 h-168 a28 28 0 0 1 -28 -28 v-208 a28 28 0 0 1 28 -28 z" fill="#ffffff" />
-  <path d="M320 144 v52 a20 20 0 0 0 20 20 h52 z" fill="#cfe9e6" />
-  <path d="M226 306 l40 40 l74 -86" fill="none" stroke="#1f7a74" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M320 144 v52 a20 20 0 0 0 20 20 h52 z" fill="#d9ddfb" />
+  <!-- the check: safe in the vault -->
+  <path d="M226 306 l40 40 l74 -86" fill="none" stroke="#138a5b" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

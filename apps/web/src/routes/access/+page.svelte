@@ -29,13 +29,14 @@
 
 <main class="access-shell">
     <section class="access-card">
-        <h1>Onefold</h1>
-        <p>Enter the access code to continue.</p>
+        <img class="logo" src="/brand/onefold.svg" alt="" width="56" height="56" />
+        <h1>Unlock your vault</h1>
+        <p>Enter your passphrase to see your photos.</p>
 
         <form method="post" action="/auth/session" class="access-form">
             <input type="hidden" name="next" value={next} />
 
-            <label for="code">Access code</label>
+            <label for="code">Passphrase</label>
             <input
                 id="code"
                 name="code"
@@ -52,18 +53,12 @@
                 <p class="error">That code did not work.</p>
             {/if}
 
-            <button type="submit">Enter</button>
+            <button class="button primary" type="submit">Unlock</button>
         </form>
     </section>
 </main>
 
 <style>
-    :global(body) {
-        background:
-            linear-gradient(135deg, rgba(231, 76, 60, 0.12), rgba(44, 62, 80, 0.08)),
-            #f6f3ee;
-    }
-
     .access-shell {
         min-height: calc(100vh - 160px);
         display: grid;
@@ -73,76 +68,68 @@
 
     .access-card {
         box-sizing: border-box;
-        width: min(420px, 100%);
-        padding: 24px;
-        border: 1px solid rgba(31, 43, 55, 0.14);
-        border-radius: 8px;
-        background: #fffdf9;
-        box-shadow: 0 18px 50px rgba(31, 43, 55, 0.16);
+        width: min(400px, 100%);
+        padding: 28px 24px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        text-align: center;
+    }
+
+    .logo {
+        display: block;
+        margin: 0 auto 12px;
     }
 
     h1 {
-        margin: 0 0 8px;
-        color: #e74c3c;
-        font-size: clamp(2rem, 8vw, 3.2rem);
-        font-weight: 800;
-        letter-spacing: 0;
-        line-height: 1;
-        text-transform: uppercase;
+        margin: 0 0 6px;
+        font-size: 1.5rem;
     }
 
     p {
-        margin: 0 0 24px;
-        color: #5b6570;
-        line-height: 1.5;
+        margin: 0 0 22px;
+        color: var(--text-muted);
     }
 
     .access-form {
         display: grid;
-        gap: 12px;
+        gap: 10px;
+        text-align: left;
     }
 
     label {
-        color: #1f2b37;
-        font-weight: 700;
+        font-size: 0.9rem;
+        font-weight: 600;
     }
 
     input {
         box-sizing: border-box;
         width: 100%;
-        min-height: 48px;
-        padding: 12px 14px;
-        border: 1px solid rgba(31, 43, 55, 0.14);
-        border-radius: 6px;
-        background: #ffffff;
-        color: #1f2b37;
-        font: inherit;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--surface-muted);
+        color: var(--text);
     }
 
     input:focus {
-        outline: 3px solid rgba(231, 76, 60, 0.2);
-        border-color: #e74c3c;
+        outline: 2px solid var(--primary);
+        outline-offset: 1px;
     }
 
-    button {
-        min-height: 48px;
-        border: 0;
-        border-radius: 6px;
-        background: #e74c3c;
-        color: #fff;
-        cursor: pointer;
-        font: inherit;
-        font-weight: 800;
-        text-transform: uppercase;
-    }
-
-    button:hover {
-        background: #c63e31;
+    .access-form .button {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 4px;
     }
 
     .error {
         margin: 0;
-        color: #a52a20;
-        font-weight: 700;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: 0.9rem;
     }
 </style>
