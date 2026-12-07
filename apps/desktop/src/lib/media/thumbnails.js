@@ -275,6 +275,12 @@ function isMostlyBlackFrame(source, sourceWidth, sourceHeight) {
 }
 
 /**
+ * Draws a small JPEG copy of the picture with the same shape as the original: its longest side
+ * becomes maxDim (never larger than the original). The canvas is exactly the size of the
+ * picture, so there are no bars around it; the grids crop thumbnails to their tiles.
+ *
+ * The background only shows through transparent parts, because JPEG cannot store transparency.
+ *
  * @param {CanvasImageSource} source
  * @param {number} sourceWidth
  * @param {number} sourceHeight
@@ -283,26 +289,24 @@ function isMostlyBlackFrame(source, sourceWidth, sourceHeight) {
  * @param {string} background
  * @returns {Promise<Uint8Array>}
  */
-async function drawContainedJpeg(source, sourceWidth, sourceHeight, maxDim, quality, background = '#ffffff') {
+async function drawScaledJpeg(source, sourceWidth, sourceHeight, maxDim, quality, background = '#ffffff') {
   if (!sourceWidth || !sourceHeight) throw new Error('Invalid media dimensions');
 
-  const scale = Math.min(maxDim / sourceWidth, maxDim / sourceHeight);
+  const scale = Math.min(1, maxDim / sourceWidth, maxDim / sourceHeight);
   const tw = Math.max(1, Math.round(sourceWidth * scale));
   const th = Math.max(1, Math.round(sourceHeight * scale));
-  const dx = Math.floor((maxDim - tw) / 2);
-  const dy = Math.floor((maxDim - th) / 2);
 
   const canvas = document.createElement('canvas');
-  canvas.width = maxDim;
-  canvas.height = maxDim;
+  canvas.width = tw;
+  canvas.height = th;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context not available');
 
   ctx.fillStyle = background;
-  ctx.fillRect(0, 0, maxDim, maxDim);
+  ctx.fillRect(0, 0, tw, th);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, dx, dy, tw, th);
+  ctx.drawImage(source, 0, 0, tw, th);
 
   const blob = await new Promise(
     /** @returns {void} */
@@ -330,7 +334,7 @@ async function makeJpegThumbnailBytes(srcBytes, mimeType = 'application/octet-st
 
       for (const sampleTime of getVideoSampleTimes(video.duration)) {
         await prepareVideoFrame(video, sampleTime);
-        const thumb = await drawContainedJpeg(video, iw, ih, maxDim, quality, '#111827');
+        const thumb = await drawScaledJpeg(video, iw, ih, maxDim, quality, '#111827');
 
         if (!fallbackThumb) {
           fallbackThumb = thumb;
@@ -354,7 +358,7 @@ async function makeJpegThumbnailBytes(srcBytes, mimeType = 'application/octet-st
   }
 
   const img = await bytesToImage(srcBytes);
-  return drawContainedJpeg(
+  return drawScaledJpeg(
     img,
     img.naturalWidth || img.width,
     img.naturalHeight || img.height,

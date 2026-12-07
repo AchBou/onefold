@@ -61,25 +61,16 @@ fn flatten_to_white(img: &DynamicImage) -> RgbImage {
     out
 }
 
-fn fit_on_square_canvas(img: &DynamicImage, size: u32) -> RgbImage {
+/// Shrinks the picture so its longest side is at most `max_dim`, keeping its shape (no bars
+/// around it: the grids crop thumbnails to their tiles). Small pictures are not enlarged.
+fn scale_to_fit(img: &DynamicImage, max_dim: u32) -> RgbImage {
     let (w, h) = img.dimensions();
-    let scale_w = size as f32 / w as f32;
-    let scale_h = size as f32 / h as f32;
-    let scale = scale_w.min(scale_h);
+    let scale = (max_dim as f32 / w as f32).min(max_dim as f32 / h as f32).min(1.0);
     let tw = (w as f32 * scale).round().max(1.0) as u32;
     let th = (h as f32 * scale).round().max(1.0) as u32;
 
-    let resized = img.resize(tw, th, FilterType::Lanczos3);
-    let rgb = flatten_to_white(&resized);
-    let mut canvas = RgbImage::from_pixel(size, size, image::Rgb([255, 255, 255]));
-    let x_offset = (size - tw) / 2;
-    let y_offset = (size - th) / 2;
-
-    for (x, y, pixel) in rgb.enumerate_pixels() {
-        canvas.put_pixel(x + x_offset, y + y_offset, *pixel);
-    }
-
-    canvas
+    let resized = img.resize_exact(tw, th, FilterType::Lanczos3);
+    flatten_to_white(&resized)
 }
 
 #[tauri::command]
@@ -94,7 +85,7 @@ fn image_thumbnail(path: &str, max_dimension: Option<u32>, quality_hint: Option<
     // Decode image
     let img = image::open(path).map_err(|e| format!("failed to decode image: {}", e))?;
 
-    let rgb = fit_on_square_canvas(&img, max_dim);
+    let rgb = scale_to_fit(&img, max_dim);
 
     // Encode JPEG into memory
     let mut jpeg_bytes: Vec<u8> = Vec::new();
@@ -142,8 +133,10 @@ fn video_thumbnail(ffmpeg_path: &str, path: &str, max_dimension: Option<u32>, qu
         .to_str()
         .ok_or_else(|| "temporary thumbnail path is not valid UTF-8".to_string())?
         .to_string();
+    // Shrink the frame so its longest side is at most max_dim, keeping the video's shape (no
+    // bars). Small videos are not enlarged, and sizes stay even for the JPEG encoder.
     let filter = format!(
-        "scale={0}:{0}:force_original_aspect_ratio=decrease,pad={0}:{0}:(ow-iw)/2:(oh-ih)/2:color=0x111827",
+        "scale=w='min({0},iw)':h='min({0},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
         max_dim
     );
 
@@ -423,8 +416,9 @@ mod tests {
     }
 
     #[test]
-    fn thumbnail_is_a_square_jpeg_with_transparency_flattened_to_white() {
-        // A wide, fully transparent PNG: the thumbnail must be square and white, not black.
+    fn thumbnail_keeps_the_shape_with_transparency_flattened_to_white() {
+        // A wide, fully transparent PNG: the thumbnail keeps its 4:1 shape (no bars) and is
+        // white, not black.
         let path = temp_file("wide.png");
         RgbaImage::from_pixel(400, 100, Rgba([0, 0, 0, 0]))
             .save_with_format(&path, ImageFormat::Png)
@@ -434,9 +428,21 @@ mod tests {
         let thumb = image::load_from_memory_with_format(&bytes, ImageFormat::Jpeg).unwrap().to_rgb8();
 
         assert_eq!(&bytes[..2], &[0xFF, 0xD8], "JPEG magic");
-        assert_eq!(thumb.dimensions(), (64, 64));
-        let centre = thumb.get_pixel(32, 32);
+        assert_eq!(thumb.dimensions(), (64, 16));
+        let centre = thumb.get_pixel(32, 8);
         assert!(centre.0.iter().all(|c| *c > 240), "expected white, got {:?}", centre.0);
+    }
+
+    #[test]
+    fn thumbnail_does_not_enlarge_small_pictures() {
+        let path = temp_file("small.png");
+        RgbaImage::from_pixel(40, 30, Rgba([10, 20, 30, 255]))
+            .save_with_format(&path, ImageFormat::Png)
+            .unwrap();
+
+        let bytes = image_thumbnail(path.to_str().unwrap(), Some(320), Some(90)).unwrap();
+        let thumb = image::load_from_memory_with_format(&bytes, ImageFormat::Jpeg).unwrap();
+        assert_eq!(thumb.dimensions(), (40, 30));
     }
 
     #[test]
