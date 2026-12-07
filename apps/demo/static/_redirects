@@ -1,6 +1,7 @@
-# Cloudflare Pages and Netlify: the website's pages are one app (200.html).
-/browse      /200.html  200
-/browse/*    /200.html  200
-/random      /200.html  200
-/random/*    /200.html  200
-/image/*     /200.html  200
+# Cloudflare Pages and Netlify: the website's pages are one app (200.html). The target is "/200"
+# because Cloudflare would answer "/200.html" with a redirect, changing the address in the bar.
+/browse      /200  200
+/browse/*    /200  200
+/random      /200  200
+/random/*    /200  200
+/image/*     /200  200

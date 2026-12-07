@@ -90,6 +90,15 @@ function isWebsiteRoute(path) {
   return /^\/(browse|random|image)(\/|$)/.test(path);
 }
 
-function websitePage() {
-  return fetch(new URL('200.html', sw.registration.scope));
+async function websitePage() {
+  const response = await fetch(new URL('200.html', sw.registration.scope));
+
+  // Some hosts (Cloudflare Pages) answer "200.html" with a redirect to "/200", which fetch
+  // follows. Browsers refuse a followed redirect as the answer to a page load, so hand back a
+  // fresh copy of the final answer instead.
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers
+  });
 }
