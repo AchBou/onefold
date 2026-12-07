@@ -46,7 +46,8 @@ npm run samples -- <folder>   # replace the sample pictures (see below)
 
 ## Publishing
 
-The demo runs at https://onefold-412.pages.dev (Cloudflare Pages, project `onefold`). To update
+The demo runs at https://onefold.madebyach.dev (Cloudflare Pages, project `onefold`, also at
+https://onefold-412.pages.dev). To update
 it after `npm run build`:
 
 ```bash
