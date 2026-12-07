@@ -7,11 +7,14 @@
 // ── Links shown on the page. Leave one empty to hide it. ─────────────────────────────────
 const SITE_LINKS = {
 	/** The source code, e.g. "https://github.com/<you>/onefold". */
-	source: '',
+	source: 'https://github.com/AchBou/onefold',
 	/** The walkthrough video: an .mp4/.webm file, or a YouTube "embed" URL. */
 	video: '',
-	/** Where the Windows installer and the APK are, e.g. ".../releases/latest". */
-	releases: ''
+	/**
+	 * Where the Windows installer and the APK are. The page lists every release: ".../releases/latest"
+	 * skips pre-releases, and the current builds are marked as one.
+	 */
+	releases: 'https://github.com/AchBou/onefold/releases'
 };
 
 // ── Must match apps/demo/src/vault/config.js ─────────────────────────────────────────────
