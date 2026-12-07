@@ -46,6 +46,13 @@ npm run samples -- <folder>   # replace the sample pictures (see below)
 
 ## Publishing
 
+The demo runs at https://onefold-412.pages.dev (Cloudflare Pages, project `onefold`). To update
+it after `npm run build`:
+
+```bash
+npx wrangler pages deploy dist --project-name onefold --branch main
+```
+
 `dist/` is a static site. It must be served from the **root** of a domain or subdomain (for
 example `https://onefold-demo.example.com/`), because the website calls `/api` and loads media
 from `/u/…`. Any free static host works:

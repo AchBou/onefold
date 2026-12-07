@@ -7,6 +7,8 @@
 - **Yours.** Onefold is self-hosted: it deploys into your own AWS account. Nobody else holds your files.
 - **Rediscover.** Browse everything as a shuffled feed, filter by tags, and rediscover old photos.
 
+**[Try the live demo](https://onefold-412.pages.dev)**: the desktop uploader, the phone app and the website, side by side in your browser, against a pretend vault. Nothing to install and nothing leaves your browser. Downloads are on the [Releases](https://github.com/AchBou/onefold/releases) page.
+
 > Status: early. Onefold is forked from a private single-user project. It runs today as a self-hosted, single-user vault. See [docs/tasks.md](docs/tasks.md) for the roadmap.
 
 Onefold is a hash-based media library with three clients and one shared backend:
