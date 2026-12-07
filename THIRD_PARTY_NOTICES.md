@@ -7,9 +7,15 @@ dependencies keep their own licenses, listed in each package's metadata.
 
 The Windows build of the desktop app ships `ffmpeg.exe` next to the app, to make video
 thumbnails. It is not in this repository: `apps/desktop/scripts/ensure-ffmpeg.mjs` downloads the
-"release essentials" build from https://www.gyan.dev/ffmpeg/builds/ when the app is built.
+"release essentials" build from https://www.gyan.dev/ffmpeg/builds/ when the app is built, unless
+an `ffmpeg.exe` is already in `apps/desktop/src-tauri/binaries/`. Run `ffmpeg.exe -version` to see
+which build a given installer contains.
 
-That build of ffmpeg is licensed under the **GNU GPL version 3**. Onefold runs it as a separate
+| Release | Bundled ffmpeg build |
+|---|---|
+| v0.1.0 | `2025-06-08-git-5fea5e3e11-full_build-www.gyan.dev` (gyan.dev "git full" build) |
+
+These builds of ffmpeg are licensed under the **GNU GPL version 3**. Onefold runs it as a separate
 program and does not link to it, so Onefold's own code stays under MIT. Anyone who passes on an
 installer that contains `ffmpeg.exe` must follow the GPL for ffmpeg itself:
 
